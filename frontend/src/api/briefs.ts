@@ -10,6 +10,7 @@ export interface BriefVersionSummary {
   summary: string;
   created_at: string;
   restored_from?: number | null;
+  last_approved_at?: string | null;
 }
 
 export interface BriefVersion extends BriefVersionSummary {
