@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { User } from 'firebase/auth';
-import { CheckCircle2, CircleAlert, LoaderCircle } from 'lucide-react';
+import { CircleAlert, LoaderCircle } from 'lucide-react';
 import type { FormEvent } from 'react';
-import { useRef } from 'react';
+import { lazy, Suspense, useRef } from 'react';
 import { analysisApi, running } from '../../api/analysis';
 import type { AnalysisAction } from '../../api/analysis';
 import type { Project } from '../../api/projects';
@@ -10,6 +10,8 @@ import { Button } from '../../components/Button';
 import { firebaseAuth } from '../auth/firebase';
 import { SourcePreview } from '../intake/SourcePreview';
 import { ConflictCard } from './ConflictCard';
+
+const SpecificationWorkspace = lazy(() => import('../specification/SpecificationWorkspace'));
 
 const stageLabel = {
   extractor: 'Extracting requirements',
@@ -91,13 +93,9 @@ export function ProjectAnalysis({ project, user }: { project: Project; user: Use
 
   if (run?.status === 'analysis_completed') {
     return (
-      <>
-        <div className="surface analysis-notice" role="status">
-          <CheckCircle2 size={22} aria-hidden="true" />
-          <div><h2>Analysis complete</h2><p>There are no unresolved blocking contradictions.</p></div>
-        </div>
-        <SourcePreview request={project.request} documents={project.documents} />
-      </>
+      <Suspense fallback={<p role="status">Loading specification…</p>}>
+        <SpecificationWorkspace key={run.id} project={project} user={user} run={run} refresh={() => void latest.refetch()} />
+      </Suspense>
     );
   }
 

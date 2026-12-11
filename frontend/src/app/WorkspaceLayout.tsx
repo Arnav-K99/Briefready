@@ -1,22 +1,29 @@
 import { useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { signOut } from 'firebase/auth';
 import { Link, NavLink, Outlet, useLocation, useMatches } from 'react-router-dom';
 import { ChevronRight, ClipboardList, FileText, FolderOpen, MessagesSquare, Plus, Reply } from 'lucide-react';
 import { Button } from '../components/Button';
+import type { Project } from '../api/projects';
 import { useAuth } from '../features/auth/AuthProvider';
 import { firebaseAuth } from '../features/auth/firebase';
 import { useDraft } from '../features/intake/draft';
 
-const upcoming = [
-  { title: 'Specification', Icon: ClipboardList },
-  { title: 'Client questions', Icon: MessagesSquare },
-  { title: 'Client responses', Icon: Reply },
-  { title: 'Project brief', Icon: FileText },
+const projectStages = [
+  { title: 'Specification', view: 'specification', Icon: ClipboardList },
+  { title: 'Client questions', view: 'questions', Icon: MessagesSquare },
+  { title: 'Client responses', view: 'responses', Icon: Reply },
 ];
 
 export function WorkspaceLayout() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const savedProjectId = /^\/projects\/([a-f0-9]{32})$/.exec(pathname)?.[1];
+  const stage = new URLSearchParams(search).get('view') ?? 'specification';
   const { user, ready } = useAuth();
+  const { data: savedProject } = useQuery<Project>({
+    queryKey: ['projects', user?.uid, savedProjectId],
+    enabled: false,
+  });
   const [leaving, setLeaving] = useState(false);
   const [signOutError, setSignOutError] = useState('');
 
@@ -71,17 +78,21 @@ export function WorkspaceLayout() {
           <FolderOpen aria-hidden="true" size={17} />
           <div className="min-w-0">
             <div className="workspace-label">Current project</div>
-            <div className="font-semibold">{sample?.name ?? (hasDraft ? 'Untitled project' : 'New project')}</div>
+            <div className="font-semibold">{savedProjectId ? savedProject?.title ?? 'Saved project' : sample?.name ?? (hasDraft ? 'Untitled project' : 'New project')}</div>
           </div>
         </div>
         <nav aria-label="Project workflow" className="workflow">
           <NavLink to="/" end className="nav-item"><Plus aria-hidden="true" />New project</NavLink>
           {hasRequest && <NavLink to="/review" className="nav-item"><FolderOpen aria-hidden="true" />Request review</NavLink>}
-          {user && <NavLink to="/projects" className="nav-item"><FileText aria-hidden="true" />Saved projects</NavLink>}
+          {user && <NavLink to="/projects" end className="nav-item"><FileText aria-hidden="true" />Saved projects</NavLink>}
+          {savedProjectId && projectStages.map(({ title, view, Icon }) => (
+            <Link key={view} to={view === "specification" ? pathname : `${pathname}?view=${view}`}
+              aria-current={stage === view ? 'page' : undefined} className="nav-item">
+              <Icon aria-hidden="true" />{title}
+            </Link>
+          ))}
           <ul className="upcoming" aria-label="Later workflow stages">
-            {upcoming.map(({ title, Icon }) => (
-              <li className="nav-item future-item" key={title}><Icon aria-hidden="true" />{title}</li>
-            ))}
+            <li className="nav-item future-item"><FileText aria-hidden="true" />Project brief</li>
           </ul>
         </nav>
         <p className="sidebar-note">Drafts reset when you refresh or close this tab.</p>

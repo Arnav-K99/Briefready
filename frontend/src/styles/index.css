@@ -21,8 +21,8 @@
 
 @layer components {
   .workspace { min-height: 100dvh; }
-  .skip-link { position: fixed; left: 12px; top: 12px; z-index: 10; padding: 12px; background: var(--surface); color: var(--action); transform: translateY(-150%); }
-  .skip-link:focus { transform: translateY(0); }
+  .skip-link { position: fixed; left: 12px; top: 12px; z-index: 10; padding: 12px; background: var(--surface); color: var(--action); clip-path: inset(50%); }
+  .skip-link:focus { clip-path: none; }
   .sidebar { background: var(--sidebar-bg); color: var(--sidebar-text); padding: 14px; --focus-ring: var(--porcelain); }
   .wordmark { width: fit-content; min-height: var(--minimum-control); display: flex; align-items: center; gap: 11px; color: var(--action-text); font-weight: 750; font-size: 21px; letter-spacing: -.045em; }
   .wordmark-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: var(--linen); color: var(--action); font: 700 22px/1 var(--font-editorial); }
@@ -194,4 +194,64 @@
 
 @media (prefers-reduced-motion: reduce) {
   .analysis-spinner { animation: none; }
+}
+
+@layer components {
+  .spec-workspace { min-width: 0; overflow-wrap: anywhere; }
+  .spec-heading, .spec-panel-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px 14px; }
+  .spec-heading { margin-bottom: 12px; }
+  .spec-heading h2 { font: 600 clamp(1.5rem, 3vw, 2rem)/1.25 var(--font-editorial); }
+  .spec-heading p, .question-reference { color: var(--text-muted); }
+  .spec-grid { display: grid; gap: 14px; align-items: start; }
+  .spec-rail { min-width: 0; display: grid; gap: 14px; }
+  .spec-panel, .question-card, .spec-source { padding: 16px; min-width: 0; }
+  .spec-panel h3, .question-card h3 { font: 600 18px/1.3 var(--font-editorial); }
+  .spec-panel h4 { font-weight: 700; }
+  .spec-rail .spec-panel-heading + h4 { margin-top: 7px; }
+  .spec-legend { display: flex; gap: 5px 9px; flex-wrap: wrap; margin-block: 12px; }
+  .spec-legend--compact { margin-block: 7px; }
+  .spec-label { background: var(--canvas); border-radius: 20px; color: var(--text-main); padding: 4px 9px; text-transform: capitalize; font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .spec-label--confirmed, .spec-label--low { background: var(--action-soft); color: var(--action); }
+  .spec-label--unclear, .spec-label--medium { background: var(--linen); color: var(--text-main); }
+  .spec-label--high { background: var(--accent-soft); color: var(--accent); }
+  .requirement-group { margin-top: 14px; }
+  .requirement-group h4 { text-transform: capitalize; margin-bottom: 6px; }
+  .requirement-card { border: 1px solid var(--divider); border-radius: var(--control-radius); margin-top: 6px; background: var(--field-surface); }
+  .requirement-card summary { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; min-height: 44px; padding: 12px; align-items: center; }
+  .requirement-card summary::-webkit-details-marker { display: none; }
+  .requirement-card[open] summary { border-bottom: 1px solid var(--divider); }
+  .requirement-card[open] .summary-labels svg { transform: rotate(180deg); }
+  .requirement-summary, .summary-labels, .question-meta, .spec-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 8px; }
+  .requirement-summary code, .requirement-sub-count, .question-meta, .deliverable-item small { color: var(--text-muted); font-size: 12px; }
+  .requirement-content { display: grid; justify-items: start; gap: 9px; padding: 12px; }
+  .requirement-quote { width: 100%; background: var(--canvas); padding: 9px 11px; border-radius: var(--control-radius); }
+  .requirement-quote blockquote { font-family: var(--font-editorial); white-space: pre-wrap; }
+  .requirement-quote figcaption { font-size: 12px; color: var(--text-muted); margin-top: 3px; }
+  .spec-subfeatures { list-style: disc; padding-inline-start: 20px; display: grid; gap: 5px; }
+  .spec-recommendation { width: 100%; border-top: 1px solid var(--divider); background: var(--surface); border-radius: var(--control-radius); padding: 12px; }
+  .spec-recommendation-label { font-size: 12px; color: var(--accent); font-weight: 700; }
+  .spec-recommendation-label span { margin-inline-start: 8px; text-transform: capitalize; }
+  .spec-recommendation h5 { font: 600 17px/1.3 var(--font-editorial); margin-block: 5px; }
+  .spec-recommendation dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 12px; margin-block: 8px; }
+  .spec-recommendation dt, .spec-modification label { font-weight: 700; }
+  .spec-modification textarea, .question-card textarea { min-height: 94px; }
+  .deliverable-group { display: grid; gap: 6px; margin-top: 10px; }
+  .deliverable-item { padding-top: 6px; border-top: 1px solid var(--divider); }
+  .deliverable-item label { display: flex; min-height: 44px; gap: 6px; align-items: center; cursor: pointer; }
+  .deliverable-item input { accent-color: var(--action); flex: none; }
+  .deliverable-item input:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+  .deliverable-item .requirement-quote { margin-top: 5px; }
+  .client-list { display: grid; gap: 10px; max-width: 860px; }
+  .question-card { display: grid; gap: 6px; justify-items: start; scroll-margin-top: 14px; }
+  .question-reference { font-size: 13px; }
+  .response-actions, .spec-source { margin-top: 14px; max-width: 860px; }
+  .response-actions form { margin-top: 10px; }
+  .spec-source summary { min-height: 44px; padding-block: 10px; font-weight: 700; }
+  .spec-copy-feedback { color: var(--action); font-size: 13px; }
+  .spec-copy-feedback:empty { margin: 0; }
+  .spec-copy-feedback:not(:empty), .spec-mutation-error { margin-bottom: 10px; }
+}
+
+@media (min-width: 1100px) {
+  .spec-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); }
 }
