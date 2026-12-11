@@ -40,7 +40,8 @@ for (const width of [390, 1440]) {
 
     await page.getByRole('textbox', { name: 'Client’s clarification' }).fill('Remove the vendor directory from scope.');
     await page.getByRole('button', { name: 'Submit clarification' }).click();
-    await expect(page.getByRole('heading', { name: 'Analysis complete' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Project specification' })).toBeVisible();
+    await page.getByText('Original client material', { exact: true }).click();
     await expect(page.getByText(original, { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Submit clarification' })).toHaveCount(0);
   });

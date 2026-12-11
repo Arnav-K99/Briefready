@@ -16,6 +16,7 @@ const categoryLabel: Record<Category, string> = {
 function sourceLabel(id: string, project: Project) {
   if (id === 'request') return 'Original client request';
   if (id.startsWith('document-')) return project.documents[Number(id.slice(9)) - 1]?.name ?? 'Supporting document';
+  if (id.startsWith('response-')) return 'Client response';
   return id.startsWith('clarification-') ? `Client clarification ${id.slice(14)}` : id;
 }
 

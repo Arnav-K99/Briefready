@@ -1,10 +1,12 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, FolderOpen, Plus } from 'lucide-react';
+import { lazy, Suspense } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { projectApi } from '../../api/projects';
 import { Button } from '../../components/Button';
 import { useAuth } from '../auth/AuthProvider';
-import { ProjectAnalysis } from '../analysis/ProjectAnalysis';
+
+const ProjectAnalysis = lazy(() => import('../analysis/ProjectAnalysis').then(({ ProjectAnalysis }) => ({ default: ProjectAnalysis })));
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
@@ -78,7 +80,11 @@ export function SavedProject() {
       {(!validId || project.isError) && (
         <p role="alert" className="surface p-5">{project.error?.message ?? 'This project could not be found.'}</p>
       )}
-      {project.data && user && <ProjectAnalysis key={`${user.uid}:${project.data.id}`} project={project.data} user={user} />}
+      {project.data && user && (
+        <Suspense fallback={<p role="status">Checking analysis…</p>}>
+          <ProjectAnalysis key={`${user.uid}:${project.data.id}`} project={project.data} user={user} />
+        </Suspense>
+      )}
       <div className="review-footer">
         <Link to="/projects" className="button button--secondary"><ArrowLeft size={17} aria-hidden="true" />Saved projects</Link>
       </div>
