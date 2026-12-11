@@ -22,9 +22,25 @@ def snapshot_ref(ref, version: int):
     return ref.collection("versions").document(f"{version:08}")
 
 
+def approval_ref(ref, version: int):
+    return ref.collection("version_approvals").document(f"{version:08}")
+
+
+def remember_approval(transaction, ref, brief):
+    if brief and brief.get("approved_at"):
+        transaction.set(approval_ref(ref, brief["version"]), {"last_approved_at": brief["approved_at"]})
+
+
+def approval_date(brief, version, saved):
+    return (saved or {}).get("last_approved_at") or (
+        brief.get("approved_at") if version == brief["version"] else None
+    )
+
+
 def append_version(transaction, ref, prior, *, run_id, title, content, summary, restored_from=None):
     version = (prior["version"] if prior else 0) + 1
     stamp = now()
+    remember_approval(transaction, ref, prior)
     transaction.create(snapshot_ref(ref, version), {
         "version": version, "run_id": run_id, "title": title, "content_json": content.model_dump_json(exclude_none=True),
         "summary": summary, "created_at": stamp, "restored_from": restored_from,
@@ -78,6 +94,7 @@ class BriefStore:
             if not brief:
                 return None
             version = snapshot_ref(ref, brief["version"]).get(transaction=transaction).to_dict()
+            approval = approval_ref(ref, brief["version"]).get(transaction=transaction).to_dict()
             current = bool(head and head["run_id"] == brief["run_id"])
             status = ("outdated" if not current else "approved" if brief["approved_at"] else
                       "returned" if brief["returned"] else "draft")
@@ -85,6 +102,7 @@ class BriefStore:
                 **version, "id": project_id, "status": status,
                 "active_run_id": head["run_id"] if head else None,
                 "approved_at": brief["approved_at"] if current else None,
+                "last_approved_at": approval_date(brief, brief["version"], approval),
             }
 
         return read(self.db.transaction(read_only=True))
@@ -96,6 +114,10 @@ class BriefStore:
             if not brief:
                 raise BriefNotFound
             if brief["version"] != expected_version:
+                if action == "restore" and brief["version"] == expected_version + 1:
+                    latest = snapshot_ref(ref, brief["version"]).get(transaction=transaction).to_dict()
+                    if latest and latest.get("restored_from") == restore:
+                        return
                 raise BriefConflict("This brief has changed. Reload the latest version before saving.")
             if action == "restore":
                 version = snapshot_ref(ref, restore).get(transaction=transaction).to_dict()
@@ -114,11 +136,14 @@ class BriefStore:
                     append_version(transaction, ref, brief, run_id=brief["run_id"], title=previous["title"],
                                    content=content, summary="Edited project brief")
             elif action == "return":
+                remember_approval(transaction, ref, brief)
                 transaction.update(ref, {"returned": True, "approved_at": None})
             elif not brief["approved_at"]:
                 if brief["returned"]:
                     raise BriefConflict("Save a new draft or re-analyse the client’s updates before approving.")
-                transaction.update(ref, {"approved_at": now()})
+                stamp = now()
+                remember_approval(transaction, ref, {**brief, "approved_at": stamp})
+                transaction.update(ref, {"approved_at": stamp})
 
         apply(self.db.transaction())
         return self.get(uid, project_id)
@@ -130,7 +155,8 @@ class BriefStore:
             version = snapshot_ref(ref, number).get(transaction=transaction).to_dict() if brief else None
             if not version:
                 raise BriefNotFound
-            return version
+            saved = approval_ref(ref, number).get(transaction=transaction).to_dict()
+            return {**version, "last_approved_at": approval_date(brief, number, saved)}
 
         return read(self.db.transaction(read_only=True))
 
@@ -145,6 +171,14 @@ class BriefStore:
                 query = query.start_after({"version": before})
             rows = query.select(["version", "run_id", "title", "created_at", "summary", "restored_from"]).limit(limit + 1).get(transaction=transaction)
             versions = [row.to_dict() for row in rows[:limit]]
+            if versions:
+                approvals = {
+                    document.id: document.to_dict() for document in self.db.get_all(
+                        [approval_ref(ref, item["version"]) for item in versions], transaction=transaction,
+                    )
+                }
+                for item in versions:
+                    item["last_approved_at"] = approval_date(brief, item["version"], approvals.get(f'{item["version"]:08}'))
             return versions, versions[-1]["version"] if len(rows) > limit else None
 
         return history(self.db.transaction(read_only=True))

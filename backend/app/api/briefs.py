@@ -52,6 +52,7 @@ class VersionSummary(BaseModel):
     summary: str
     created_at: datetime
     restored_from: int | None = None
+    last_approved_at: datetime | None = None
 
 
 class Version(VersionSummary):
