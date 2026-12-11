@@ -4,7 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import { projectApi } from '../../api/projects';
 import { Button } from '../../components/Button';
 import { useAuth } from '../auth/AuthProvider';
-import { SourcePreview } from '../intake/SourcePreview';
+import { ProjectAnalysis } from '../analysis/ProjectAnalysis';
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
@@ -78,7 +78,7 @@ export function SavedProject() {
       {(!validId || project.isError) && (
         <p role="alert" className="surface p-5">{project.error?.message ?? 'This project could not be found.'}</p>
       )}
-      {project.data && <SourcePreview request={project.data.request} documents={project.data.documents} />}
+      {project.data && user && <ProjectAnalysis key={`${user.uid}:${project.data.id}`} project={project.data} user={user} />}
       <div className="review-footer">
         <Link to="/projects" className="button button--secondary"><ArrowLeft size={17} aria-hidden="true" />Saved projects</Link>
       </div>

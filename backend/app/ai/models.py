@@ -69,13 +69,27 @@ class ConflictCandidate(Contract):
     question: Note
 
 
+class AffectedRequirement(Contract):
+    id: Short
+    title: Short
+
+
 class Conflict(ConflictCandidate):
     id: Short
+    affected_requirements: list[AffectedRequirement] = Field(default_factory=list)
+
+
+class Resolution(Contract):
+    conflict_id: Short
+    effective_requirement_id: Short
+    evidence: Quote
+    explanation: Note
 
 
 class Review(Contract):
     issues: Annotated[list[ReviewIssue], Field(max_length=32)]
     contradictions: Annotated[list[ConflictCandidate], Field(max_length=12)]
+    resolutions: Annotated[list[Resolution], Field(max_length=24)] = Field(default_factory=list)
 
 
 class GapCandidate(Contract):
@@ -137,3 +151,4 @@ class Analysis(Contract):
     recommendations: list[Recommendation]
     deliverables: list[Deliverable]
     evidence_locations: list[Location]
+    resolutions: list[Resolution] = Field(default_factory=list)
