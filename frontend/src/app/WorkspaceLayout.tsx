@@ -94,11 +94,14 @@ export function WorkspaceLayout() {
               <Icon aria-hidden="true" />{title}
             </Link>
           ))}
-          {savedProjectId && brief.data?.status === 'approved' && (
+          {savedProjectId && brief.data?.status === 'approved' && (<>
             <Link to={`${pathname}?view=dependencies`} aria-current={stage === 'dependencies' ? 'page' : undefined} className="nav-item">
               <GitFork aria-hidden="true" />Dependency Graph
             </Link>
-          )}
+            <Link to={`${pathname}?view=srs`} aria-current={stage === 'srs' ? 'page' : undefined} className="nav-item">
+              <ClipboardList aria-hidden="true" />SRS
+            </Link>
+          </>)}
         </nav>
         <p className="sidebar-note">Drafts reset when you refresh or close this tab.</p>
       </aside>
