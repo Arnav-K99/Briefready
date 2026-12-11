@@ -1,0 +1,47 @@
+:root {
+  --forest: #274637;
+  --forest-deep: #1c392b;
+  --sage: #e4ece4;
+  --moss: #637b68;
+  --ivory: #f2eee5;
+  --linen: #e9e2d5;
+  --cream: #fcfaf5;
+  --porcelain: #fffdf8;
+  --ink: #242b25;
+  --stone: #606457;
+  --olive-ink: #4d5447;
+  --sand: #ddd6c9;
+  --taupe: #948e82;
+  --burgundy: #713b49;
+  --rose: #f2e6e6;
+  --mist: #f4f6f0;
+  --pale-sage: #cbd9ce;
+
+  --canvas: var(--ivory);
+  --surface: var(--cream);
+  --field-surface: var(--porcelain);
+  --text-main: var(--ink);
+  --text-muted: var(--stone);
+  --text-secondary: var(--olive-ink);
+  --divider: var(--sand);
+  --field-border: var(--taupe);
+  --action: var(--forest);
+  --action-hover: var(--forest-deep);
+  --action-text: var(--porcelain);
+  --action-soft: var(--sage);
+  --sidebar-text: var(--pale-sage);
+  --sidebar-bg: var(--forest);
+  --accent: var(--burgundy);
+  --accent-soft: var(--rose);
+  --focus-ring: var(--accent);
+
+  --font-interface: 'DM Sans Variable', Arial, sans-serif;
+  --font-editorial: 'Lora Variable', Georgia, serif;
+  --sidebar-width: 236px;
+  --content-max: 1400px;
+  --surface-radius: 12px;
+  --control-radius: 8px;
+  --minimum-control: 44px;
+  --surface-shadow: 0 12px 32px rgb(45 50 40 / 6%);
+  --transition-short: 150ms;
+}
