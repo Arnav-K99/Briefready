@@ -58,6 +58,8 @@ class AnalysisWorker:
                     sources.append(Source(
                         id=stable_id("response", question["id"], answer), text=answer, question=question["question"],
                     ))
+                sources.extend(Source(id=f"update-{index}", text=update)
+                               for index, update in enumerate(record.get("client_updates", []), start=1))
                 known, targets = add_clarification_sources(sources, record)
                 result = await analyze(
                     self.model, sources, progress, clarification_targets=targets, known_conflicts=known,
