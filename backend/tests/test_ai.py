@@ -145,9 +145,21 @@ def test_deterministic_checker_detects_exact_same_source_deadline_conflict():
     assert all(source[item.start:item.end] == item.quote for item in result.evidence_locations)
 
 
-@pytest.mark.parametrize("statuses", [(503, 200), (429,), (401,)])
-def test_nvidia_sdk_sends_request_and_bounds_retries(statuses):
+@pytest.mark.parametrize(("statuses", "retry_after", "delays"), [
+    ((503, 200), None, [0.35]),
+    ((429, 200), None, [30.0]),
+    ((429, 429), "5", [5.0]),
+    ((429,), "120", []),
+    ((401,), None, []),
+])
+def test_nvidia_sdk_sends_request_and_bounds_retries(statuses, retry_after, delays, monkeypatch):
     paths = []
+    slept = []
+
+    async def sleep(delay):
+        slept.append(delay)
+
+    monkeypatch.setattr("app.ai.provider.asyncio.sleep", sleep)
 
     def respond(request):
         body = json.loads(request.content)
@@ -157,7 +169,8 @@ def test_nvidia_sdk_sends_request_and_bounds_retries(statuses):
         assert body["messages"][1]["content"] == "{}"
         code = statuses[len(paths) - 1]
         if code != 200:
-            return httpx.Response(code, json={"error": {"message": "private provider error"}})
+            headers = {"Retry-After": retry_after} if retry_after is not None else {}
+            return httpx.Response(code, headers=headers, json={"error": {"message": "private provider error"}})
         return httpx.Response(200, json={
             "choices": [{"message": {"content": "{}"}, "finish_reason": "stop"}],
         })
@@ -175,3 +188,4 @@ def test_nvidia_sdk_sends_request_and_bounds_retries(statuses):
 
     asyncio.run(call())
     assert paths == ["/v1/chat/completions"] * len(statuses)
+    assert slept == delays
