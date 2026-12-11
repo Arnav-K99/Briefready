@@ -321,3 +321,49 @@
   .brief-content :is(h2,h3,h4) { font-size: 12pt; margin-top: 9pt; }
   .brief-content p { orphans: 2; widows: 2; }
 }
+
+@layer components {
+  .dependency-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
+  .graph-canvas {
+    height: clamp(370px, 63vh, 650px);
+    overflow: hidden;
+    background: var(--field-surface);
+    --xy-controls-button-background-color-default: var(--surface);
+    --xy-controls-button-background-color-hover-default: var(--action-soft);
+    --xy-controls-button-color-default: var(--action);
+  }
+  .graph-canvas .dependency-node {
+    display: grid; align-content: center; gap: 3px; padding: 8px 12px; border: 1px solid var(--divider);
+    border-radius: var(--control-radius); background: var(--surface); color: var(--text-main);
+  }
+  .graph-canvas .dependency-node--requirement { border-color: var(--moss); background: var(--action-soft); }
+  .graph-canvas .dependency-node:is(.selected, :focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+  .dependency-node span, .dependency-node code { color: var(--text-muted); font-size: 11px; }
+  .dependency-node strong { font: 700 14px/1.2 var(--font-interface); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .dependency-node .react-flow__handle { pointer-events: none; width: 4px; height: 4px; background: var(--moss); border: 0; }
+  .graph-canvas .dependency-edge--contains .react-flow__edge-path { stroke: var(--moss); stroke-dasharray: 4 3; }
+  .graph-canvas .dependency-edge--prerequisite .react-flow__edge-path { stroke: var(--accent); stroke-width: 1.5; }
+  .graph-details { overflow-wrap: anywhere; }
+  .graph-details h3 { margin-bottom: 10px; }
+  .graph-id { margin-block: 5px 8px; font-size: 12px; color: var(--text-muted); }
+  .graph-relations { display: grid; gap: 9px; margin-top: 8px; }
+  .graph-relations li > p { margin-bottom: 3px; }
+  .dependency-print { display: none; }
+}
+
+.graph-canvas .react-flow__controls-button { width: 44px; height: 44px; }
+
+@media (min-width: 1100px) {
+  .dependency-grid { grid-template-columns: minmax(0, 3fr) minmax(230px, 1fr); }
+}
+
+@media print {
+  body:has(.dependency-print) .workspace { display: block; min-height: 0; }
+  body:has(.dependency-print) :is(.sidebar, .topbar, .skip-link, .page-intro, .review-footer, .dependency-heading, .dependency-grid, .firebase-emulator-warning) { display: none !important; }
+  body:has(.dependency-print) .page { margin: 0; padding: 0; width: auto; }
+  .dependency-print { display: block; font: 11pt/1.45 var(--font-interface); color: black; }
+  .dependency-print h1 { font-size: 23pt; }
+  .dependency-print h2 { font: 700 14pt/1.3 var(--font-editorial); margin-block: 13pt 4pt; break-after: avoid; }
+  .dependency-print li { break-inside: avoid; margin-bottom: 7pt; }
+  .dependency-print .requirement-quote { background: transparent; padding: 0 0 0 8pt; }
+}
