@@ -55,6 +55,7 @@ class NVIDIA:
 
     async def complete(self, system: str, payload: str) -> str:
         for attempt in range(2):
+            delay = 0.35
             try:
                 completion = await self.client.chat.completions.create(
                     model=self.model,
@@ -69,11 +70,16 @@ class NVIDIA:
                 return completion.choices[0].message.content or ""
             except APIStatusError as error:
                 retry = error.status_code >= 500
+                if error.status_code == 429:
+                    retry_after = error.response.headers.get("retry-after", "").strip()
+                    delay = float(retry_after) if retry_after.isdecimal() else 30.0
+                    retry = delay <= 60.0
+                    delay = max(delay, 1.0)
             except APIConnectionError:
                 retry = True
             except OpenAIError:
                 retry = False
             if not retry or attempt == 1:
                 raise ModelUnavailable("NVIDIA inference is unavailable.")
-            await asyncio.sleep(0.35)
+            await asyncio.sleep(delay)
         raise ModelUnavailable("NVIDIA inference is unavailable.")

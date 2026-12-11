@@ -1,0 +1,21 @@
+id	expected_gate	review_focus	request
+market-directory	clear	Directory and filters	Build a public vendor directory. Visitors must filter the listings by product category. The client supplies the product categories.
+volunteer-signup	clear	Email and form requirements	Build a volunteer signup page with a name and email form. Send applicants a confirmation email and send the coordinator a copy.
+event-calendar	clear	Recurring and cancelled events	Show a list of upcoming events. Repeat monthly meetings automatically. Cancelled events remain visible and must be labelled Cancelled.
+clinic-hours	clear	Do not infer medical functionality	Publish clinic opening hours and public holiday closures. The clinic manager supplies the schedule every month.
+vague-redesign	review	Goals and measurements	Make our website feel better, look modern, and work for everyone.
+missing-pages	review	Pages and navigation	Make a website for our furniture workshop. It should show examples of our work, convey our values, and give visitors a way to get in touch.
+scope-conflict	blocked	Public checkout is both required and prohibited	The site must include online checkout. The site must never include online checkout.
+date-conflict	blocked	The same launch has two exact deadlines	Publish the new site on launch day. The launch deadline is 2027-03-01. The launch deadline must be 2027-04-01.
+responsibility-conflict	blocked	Exclusive ownership of translations	Only the client may write the French translations. Only the development agency may write the French translations. Deliver the French website at launch.
+privacy-conflict	blocked	Retention of the same personal information	Keep every newsletter subscriber email permanently. Delete every newsletter subscriber email within 30 days of signup.
+unclear-deadline	review	Ask for an exact deadline	Launch our catalogue soon after the partner event. The date of the event is not decided.
+missing-done	review	Ask for acceptance conditions	Build an inventory dashboard to replace our spreadsheet. It should be fast and intuitive. Our operations team will use it daily.
+dependent-features	clear	Dependency direction between import and search	Build an import page and a search page. Search requires the imported inventory. Admins upload inventory using CSV.
+optional-versus-required	clear	Preserve optional scope	Implement password reset. If we have budget later, consider adding social login. Social login is optional for the first release.
+metric-ambiguity	review	Define performance and a test environment	The checkout page should load instantly, even during our annual sale.
+audience-ambiguity	review	Ask who qualifies as a member	Only members may view the price list. We have yet to decide which customers are members or how they prove membership.
+content-ownership	clear	Retain explicit content responsibilities	Build a portfolio with a gallery and an About page. The client provides the photos, and the agency writes the About page copy.
+attachment-ambiguity	review	Identify missing reference material	Replicate the navigation in the approved sitemap before launch. The sitemap has not been shared.
+future-roadmap	clear	Keep audiences attached to the right release	Release internal reporting to staff only for the pilot. Launch a separate public summary page in the second release.
+explicit-deferral	clear	Distinguish later scope from an actual contradiction	Build a contact form in release one. Do not build live chat in release one. Consider live chat for release two.
