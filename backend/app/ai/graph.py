@@ -9,7 +9,7 @@ from .agents.gap_finder import find_gaps
 from .agents.recommendation import recommend
 from .agents.skeptic import review
 from .models import (
-    Analysis, Conflict, Deliverable, Gap, Recommendation, Requirement, ReviewIssue, Source, Stage,
+    Analysis, Conflict, Deliverable, Gap, Recommendation, Requirement, Resolution, ReviewIssue, Source, Stage,
 )
 from .provider import Model
 from .validation import locate, unique
@@ -22,6 +22,9 @@ class State(TypedDict, total=False):
     requirements: list[Requirement]
     issues: list[ReviewIssue]
     contradictions: list[Conflict]
+    known_conflicts: list[Conflict]
+    clarification_targets: dict[str, str]
+    resolutions: list[Resolution]
     gaps: list[Gap]
     recommendations: list[Recommendation]
 
@@ -33,8 +36,12 @@ def build_graph(model: Model, progress: Progress):
 
     async def skeptic(state: State):
         await progress("skeptic")
-        requirements, issues, conflicts = await review(model, state["sources"], state["requirements"])
-        return {"requirements": requirements, "issues": issues, "contradictions": conflicts}
+        requirements, issues, conflicts, resolutions = await review(
+            model, state["sources"], state["requirements"],
+            state["known_conflicts"], state["clarification_targets"],
+        )
+        return {"requirements": requirements, "issues": issues, "contradictions": conflicts,
+                "resolutions": resolutions}
 
     async def gap_finder(state: State):
         await progress("gap_finder")
@@ -58,10 +65,16 @@ def build_graph(model: Model, progress: Progress):
     return graph.compile()
 
 
-async def analyze(model: Model, sources: list[Source], progress: Progress) -> Analysis:
+async def analyze(
+    model: Model, sources: list[Source], progress: Progress, *,
+    known_conflicts: list[Conflict] | None = None, clarification_targets: dict[str, str] | None = None,
+) -> Analysis:
     unique(source.id for source in sources)
     with tracing_context(enabled=False):
-        result = await build_graph(model, progress).ainvoke({"sources": sources})
+        result = await build_graph(model, progress).ainvoke({
+            "sources": sources, "known_conflicts": known_conflicts or [],
+            "clarification_targets": clarification_targets or {},
+        })
     requirements = result["requirements"]
     contradictions = result["contradictions"]
     gaps = result.get("gaps", [])
@@ -71,6 +84,8 @@ async def analyze(model: Model, sources: list[Source], progress: Progress) -> An
     quotes.extend(feature.evidence for item in visible_requirements for feature in item.sub_features)
     quotes.extend(evidence for item in contradictions for evidence in (item.first, item.second))
     quotes.extend(item.evidence for item in gaps if item.evidence)
+    resolutions = result["resolutions"]
+    quotes.extend(item.evidence for item in resolutions)
     evidence = {(item.source_id, item.quote): item for item in quotes}
     deliverables = [
         Deliverable(requirement_id=item.id, name=item.title, source=item.evidence,
@@ -90,4 +105,5 @@ async def analyze(model: Model, sources: list[Source], progress: Progress) -> An
         recommendations=result.get("recommendations", []),
         deliverables=deliverables,
         evidence_locations=[locate(item, sources) for item in evidence.values()],
+        resolutions=resolutions,
     )
