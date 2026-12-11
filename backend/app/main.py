@@ -57,7 +57,7 @@ def create_app(model: Model | None = None) -> FastAPI:
         finally:
             firebase_admin.delete_app(firebase)
 
-    app = FastAPI(title="BriefReady API", version="0.3.0", lifespan=lifespan)
+    app = FastAPI(title="BriefReady API", version="0.4.0", lifespan=lifespan)
     app.add_middleware(BodyLimit)
     app.add_middleware(
         CORSMiddleware,

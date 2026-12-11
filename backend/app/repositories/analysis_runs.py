@@ -1,6 +1,9 @@
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
+import json
 from uuid import uuid4
+
+from app.ai.models import Analysis
 
 from google.cloud import firestore
 from google.cloud.firestore_v1.base_query import FieldFilter
@@ -15,35 +18,95 @@ class AnalysisRateLimited(Exception):
     pass
 
 
+class RunConflict(Exception):
+    pass
+
+
+class RunNotFound(Exception):
+    pass
+
+
+FAILURES = {"invalid_agent_output", "model_unavailable", "analysis_failed"}
+MAX_CLARIFICATIONS = 16
+
+
 class RunStore:
     def __init__(self, db: firestore.Client):
         self.db = db
         self.runs = db.collection("analysis_runs")
         self.limits = db.collection("analysis_limits")
+        self.heads = db.collection("analysis_heads")
 
-    def create(self, uid: str, project_id: str, key: str | None):
+    def create(
+        self, uid: str, project_id: str, key: str | None, *,
+        parent_id: str | None = None, conflict_id: str | None = None, answer: str | None = None,
+    ):
         run_id = sha256(f"{uid}:{project_id}:{key}".encode()).hexdigest()[:32] if key else uuid4().hex
+        fingerprint = sha256(json.dumps([parent_id, conflict_id, answer]).encode()).hexdigest()
         ref = self.runs.document(run_id)
         limit_ref = self.limits.document(uid)
+        head_ref = self.heads.document(project_id)
         now = datetime.now(timezone.utc)
 
         @firestore.transactional
         def enqueue(transaction):
             existing = ref.get(transaction=transaction).to_dict()
             if existing and existing["owner_uid"] == uid and existing["project_id"] == project_id:
+                if existing.get("submission") not in ({None, fingerprint} if parent_id is None else {fingerprint}):
+                    raise RunConflict("This request key already belongs to a different submission.")
                 return existing
+            head = head_ref.get(transaction=transaction).to_dict()
+            parent = None
+            if parent_id:
+                parent = self.runs.document(parent_id).get(transaction=transaction).to_dict()
+                if not parent or parent["owner_uid"] != uid or parent["project_id"] != project_id:
+                    raise RunNotFound
+                if head and head["run_id"] != parent_id:
+                    raise RunConflict("This analysis has changed. Open the latest result and try again.")
             limit = limit_ref.get(transaction=transaction).to_dict()
             if limit and limit["next_at"] > now:
                 raise AnalysisRateLimited
+            if head and not parent:
+                raise RunConflict("Open the latest analysis for this project.")
+
+            known = list(parent.get("known_conflicts", [])) if parent else []
+            clarifications = list(parent.get("clarifications", [])) if parent else []
+            if parent is not None:
+                if conflict_id:
+                    if parent["status"] != "contradiction_detected":
+                        raise RunConflict("Only an open contradiction can receive a client answer.")
+                    active = Analysis.model_validate_json(parent["result_json"]).contradictions
+                    if not any(item.id == conflict_id for item in active):
+                        raise RunConflict("This contradiction is no longer open.")
+                    if len(clarifications) >= MAX_CLARIFICATIONS:
+                        raise RunConflict("This analysis has reached its clarification limit.")
+                    # The active result can add previously unseen conflicts.
+                    by_id = {item["id"]: item for item in known}
+                    by_id.update((item.id, item.model_dump()) for item in active)
+                    known = list(by_id.values())
+                    clarifications.append({"conflict_id": conflict_id, "text": answer})
+                elif parent["status"] not in FAILURES:
+                    raise RunConflict("Only a failed analysis can be retried.")
+
             saved = {
                 "owner_uid": uid, "project_id": project_id, "status": "queued", "stage": None,
-                "created_at": now, "due_at": now, "attempt": 0,
+                "created_at": now, "due_at": now, "attempt": 0, "submission": fingerprint,
+                "parent_run_id": parent_id, "clarifications": clarifications, "known_conflicts": known,
             }
             transaction.create(ref, saved)
             transaction.set(limit_ref, {"next_at": now + MIN_INTERVAL})
+            transaction.set(head_ref, {"owner_uid": uid, "run_id": run_id})
             return saved
 
         return run_id, enqueue(self.db.transaction())
+
+    def latest(self, uid: str, project_id: str):
+        head = self.heads.document(project_id).get(timeout=10).to_dict()
+        if not head or head["owner_uid"] != uid:
+            return None
+        run_id = head["run_id"]
+        data = self.get(uid, run_id)
+        return (run_id, data) if data else None
 
     def get(self, uid: str, run_id: str):
         record = self.runs.document(run_id).get(timeout=10).to_dict()
