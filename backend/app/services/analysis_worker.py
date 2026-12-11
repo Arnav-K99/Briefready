@@ -6,7 +6,7 @@ from google.api_core.exceptions import GoogleAPIError
 from app.ai.graph import analyze
 from app.ai.models import Conflict, Source, Stage
 from app.ai.provider import Model, ModelUnavailable
-from app.ai.validation import InvalidAgentOutput
+from app.ai.validation import InvalidAgentOutput, stable_id
 from app.repositories.analysis_runs import RunStore
 from app.repositories.projects import Projects
 
@@ -53,14 +53,14 @@ class AnalysisWorker:
                 sources = [Source(id="request", text=project.request)]
                 sources.extend(Source(id=f"document-{i}", text=item.text)
                                for i, item in enumerate(project.documents, start=1))
-                targets = {}
-                for i, answer in enumerate(record.get("clarifications", []), start=1):
-                    source_id = f"clarification-{i}"
-                    sources.append(Source(id=source_id, text=answer["text"]))
-                    targets[source_id] = answer["conflict_id"]
+                for response in record.get("client_responses", []):
+                    question, answer = response["question"], response["answer"]
+                    sources.append(Source(
+                        id=stable_id("response", question["id"], answer), text=answer, question=question["question"],
+                    ))
+                known, targets = add_clarification_sources(sources, record)
                 result = await analyze(
-                    self.model, sources, progress, clarification_targets=targets,
-                    known_conflicts=[Conflict.model_validate(item) for item in record.get("known_conflicts", [])],
+                    self.model, sources, progress, clarification_targets=targets, known_conflicts=known,
                 )
                 result_json = result.model_dump_json()
                 if len(result_json.encode("utf-8")) > 750_000:
@@ -82,3 +82,20 @@ class AnalysisWorker:
             logger.error("Analysis job failed internally.")
             updates = {"status": "analysis_failed"}
         await asyncio.to_thread(self.store.update, run_id, attempt, updates, done=True)
+
+
+def add_clarification_sources(sources: list[Source], record: dict):
+    known = {item["id"]: Conflict.model_validate(item) for item in record.get("known_conflicts", [])}
+    answers = {f"clarification-{i}": answer for i, answer in enumerate(record.get("clarifications", []), start=1)}
+    active_sources = {item.id for item in sources}
+    # Editing a question response retires that source from the next analysis.
+    # Clarifications that depended on a retired source remain in the audit record.
+    while True:
+        usable = {key: item for key, item in answers.items() if item["conflict_id"] in known}
+        live = active_sources | usable.keys()
+        retained = {key: item for key, item in known.items() if {item.first.source_id, item.second.source_id} <= live}
+        if len(retained) == len(known):
+            break
+        known = retained
+    sources.extend(Source(id=key, text=item["text"]) for key, item in usable.items())
+    return list(known.values()), {key: item["conflict_id"] for key, item in usable.items()}

@@ -4,6 +4,7 @@ import json
 from uuid import uuid4
 
 from app.ai.models import Analysis
+from app.repositories.specifications import snapshot
 
 from google.cloud import firestore
 from google.cloud.firestore_v1.base_query import FieldFilter
@@ -40,9 +41,13 @@ class RunStore:
     def create(
         self, uid: str, project_id: str, key: str | None, *,
         parent_id: str | None = None, conflict_id: str | None = None, answer: str | None = None,
+        response_revision: int | None = None,
     ):
         run_id = sha256(f"{uid}:{project_id}:{key}".encode()).hexdigest()[:32] if key else uuid4().hex
-        fingerprint = sha256(json.dumps([parent_id, conflict_id, answer]).encode()).hexdigest()
+        submission = [parent_id, conflict_id, answer]
+        if response_revision is not None:
+            submission.append(response_revision)
+        fingerprint = sha256(json.dumps(submission).encode()).hexdigest()
         ref = self.runs.document(run_id)
         limit_ref = self.limits.document(uid)
         head_ref = self.heads.document(project_id)
@@ -71,8 +76,21 @@ class RunStore:
 
             known = list(parent.get("known_conflicts", [])) if parent else []
             clarifications = list(parent.get("clarifications", [])) if parent else []
+            responses = parent.get("client_responses", []) if parent else []
+            preferences = parent.get("workspace_preferences", {}) if parent else {}
             if parent is not None:
-                if conflict_id:
+                if response_revision is not None:
+                    if parent["status"] != "analysis_completed":
+                        raise RunConflict("Wait for the current specification before re-analysing responses.")
+                    draft_ref = self.db.collection("specification_drafts").document(parent_id)
+                    draft = snapshot(parent, draft_ref.get(transaction=transaction).to_dict())
+                    if draft["revision"] != response_revision:
+                        raise RunConflict("Responses changed. Refresh the specification and try again.")
+                    responses = list(draft["answers"].values())
+                    if not responses and not parent.get("client_responses"):
+                        raise RunConflict("Save at least one client response before starting re-analysis.")
+                    preferences = {"completed": draft["completed"], "reviews": draft["reviews"]}
+                elif conflict_id:
                     if parent["status"] != "contradiction_detected":
                         raise RunConflict("Only an open contradiction can receive a client answer.")
                     active = Analysis.model_validate_json(parent["result_json"]).contradictions
@@ -92,6 +110,7 @@ class RunStore:
                 "owner_uid": uid, "project_id": project_id, "status": "queued", "stage": None,
                 "created_at": now, "due_at": now, "attempt": 0, "submission": fingerprint,
                 "parent_run_id": parent_id, "clarifications": clarifications, "known_conflicts": known,
+                "client_responses": responses, "workspace_preferences": preferences,
             }
             transaction.create(ref, saved)
             transaction.set(limit_ref, {"next_at": now + MIN_INTERVAL})

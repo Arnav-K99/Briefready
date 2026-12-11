@@ -15,6 +15,7 @@ from app.ai.provider import Model, NVIDIA, NVIDIAConfig
 from app.api.analysis import router as analysis_router
 from app.api.body_limit import BodyLimit
 from app.api.projects import router
+from app.api.specification import router as specification_router
 from app.config import Settings
 from app.repositories.analysis_runs import RunStore
 from app.repositories.projects import Projects
@@ -57,16 +58,17 @@ def create_app(model: Model | None = None) -> FastAPI:
         finally:
             firebase_admin.delete_app(firebase)
 
-    app = FastAPI(title="BriefReady API", version="0.4.0", lifespan=lifespan)
+    app = FastAPI(title="BriefReady API", version="0.5.0", lifespan=lifespan)
     app.add_middleware(BodyLimit)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(settings.cors_origins),
-        allow_methods=["GET", "POST"],
+        allow_methods=["GET", "POST", "PATCH"],
         allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
     )
     app.include_router(router)
     app.include_router(analysis_router)
+    app.include_router(specification_router)
 
     @app.get("/health", tags=["service"])
     def health():

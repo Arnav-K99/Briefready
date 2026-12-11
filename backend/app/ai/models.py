@@ -19,6 +19,7 @@ class Contract(BaseModel):
 class Source(Contract):
     id: Short
     text: Annotated[str, Field(min_length=1, max_length=65536)]
+    question: Note | None = None
 
 
 class Quote(Contract):
