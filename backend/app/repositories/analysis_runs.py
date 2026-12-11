@@ -4,6 +4,8 @@ import json
 from uuid import uuid4
 
 from app.ai.models import Analysis
+from app.brief.document import generate_document
+from app.repositories.briefs import append_version
 from app.repositories.specifications import snapshot
 
 from google.cloud import firestore
@@ -42,11 +44,14 @@ class RunStore:
         self, uid: str, project_id: str, key: str | None, *,
         parent_id: str | None = None, conflict_id: str | None = None, answer: str | None = None,
         response_revision: int | None = None,
+        brief_update: str | None = None, brief_version: int | None = None,
     ):
         run_id = sha256(f"{uid}:{project_id}:{key}".encode()).hexdigest()[:32] if key else uuid4().hex
         submission = [parent_id, conflict_id, answer]
         if response_revision is not None:
             submission.append(response_revision)
+        if brief_update is not None:
+            submission.extend([brief_version, brief_update])
         fingerprint = sha256(json.dumps(submission).encode()).hexdigest()
         ref = self.runs.document(run_id)
         limit_ref = self.limits.document(uid)
@@ -78,8 +83,21 @@ class RunStore:
             clarifications = list(parent.get("clarifications", [])) if parent else []
             responses = parent.get("client_responses", []) if parent else []
             preferences = parent.get("workspace_preferences", {}) if parent else {}
+            updates = list(parent.get("client_updates", [])) if parent else []
+            refine_brief = bool(parent and parent["status"] != "analysis_completed" and parent.get("brief_refinement"))
             if parent is not None:
-                if response_revision is not None:
+                if brief_update is not None:
+                    brief = self.db.collection("project_briefs").document(project_id).get(transaction=transaction).to_dict()
+                    if not brief or brief["version"] != brief_version or parent["status"] != "analysis_completed":
+                        raise RunConflict("Reload the latest brief and analysis before sending an update.")
+                    if len(updates) >= 16:
+                        raise RunConflict("This analysis has reached its client update limit.")
+                    updates.append(brief_update)
+                    refine_brief = True
+                    draft_ref = self.db.collection("specification_drafts").document(parent_id)
+                    draft = snapshot(parent, draft_ref.get(transaction=transaction).to_dict())
+                    preferences = {"completed": draft["completed"], "reviews": draft["reviews"]}
+                elif response_revision is not None:
                     if parent["status"] != "analysis_completed":
                         raise RunConflict("Wait for the current specification before re-analysing responses.")
                     draft_ref = self.db.collection("specification_drafts").document(parent_id)
@@ -111,6 +129,7 @@ class RunStore:
                 "created_at": now, "due_at": now, "attempt": 0, "submission": fingerprint,
                 "parent_run_id": parent_id, "clarifications": clarifications, "known_conflicts": known,
                 "client_responses": responses, "workspace_preferences": preferences,
+                "client_updates": updates, "brief_refinement": refine_brief,
             }
             transaction.create(ref, saved)
             transaction.set(limit_ref, {"next_at": now + MIN_INTERVAL})
@@ -163,6 +182,17 @@ class RunStore:
                     or data["due_at"] <= datetime.now(timezone.utc)):
                 return False
             if done:
+                if updates["status"] == "analysis_completed" and data.get("brief_refinement"):
+                    project_id = data["project_id"]
+                    head = self.heads.document(project_id).get(transaction=transaction).to_dict()
+                    if head and head["run_id"] == run_id:
+                        project = self.db.collection("projects").document(project_id).get(transaction=transaction).to_dict()
+                        brief_ref = self.db.collection("project_briefs").document(project_id)
+                        brief = brief_ref.get(transaction=transaction).to_dict()
+                        if project and project["owner_uid"] == data["owner_uid"]:
+                            result = Analysis.model_validate_json(updates["result_json"])
+                            append_version(transaction, brief_ref, brief, run_id=run_id, title=project["title"],
+                                           content=generate_document(result), summary="Generated from client updates")
                 transaction.update(ref, {**updates, "due_at": firestore.DELETE_FIELD})
             else:
                 transaction.update(ref, updates)
