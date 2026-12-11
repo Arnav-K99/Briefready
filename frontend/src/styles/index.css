@@ -367,3 +367,21 @@
   .dependency-print li { break-inside: avoid; margin-bottom: 7pt; }
   .dependency-print .requirement-quote { background: transparent; padding: 0 0 0 8pt; }
 }
+
+@layer components {
+  .srs-section + .srs-section { margin-top: 22px; }
+  .srs-section h3 { scroll-margin-top: 16px; }
+  .srs-entry { margin-block: 10px 14px; }
+  .srs-entry h4 { color: var(--text-main); margin: 0 0 4px; }
+  .srs-reference { display: flex; gap: 6px 10px; flex-wrap: wrap; margin-block: 6px; color: var(--text-muted); font: 12px/1.5 var(--font-interface); }
+  .srs-entry .requirement-quote { margin-top: 5px; }
+  .srs-contents ol { list-style: decimal; padding-inline-start: 22px; margin-top: 8px; }
+  .srs-contents a { display: inline-flex; align-items: center; min-height: 32px; color: var(--action); }
+  .srs-contents a:hover { text-decoration: underline; }
+}
+
+@media print {
+  .srs-entry .requirement-quote { background: transparent; padding: 2pt 0 2pt 8pt; border-left: 1pt solid var(--divider); border-radius: 0; }
+  .srs-entry blockquote { break-inside: avoid; }
+  .srs-section + .srs-section { margin-top: 14pt; }
+}

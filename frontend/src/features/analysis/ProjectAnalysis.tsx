@@ -13,6 +13,7 @@ import { SourcePreview } from '../intake/SourcePreview';
 import { ConflictCard } from './ConflictCard';
 import { briefKey, useBrief } from '../brief/useBrief';
 
+const SrsWorkspace = lazy(() => import('../srs/SrsWorkspace'));
 const DependencyWorkspace = lazy(() => import('../dependencies/DependencyWorkspace'));
 const BriefWorkspace = lazy(() => import('../brief/BriefWorkspace'));
 const SpecificationWorkspace = lazy(() => import('../specification/SpecificationWorkspace'));
@@ -65,7 +66,10 @@ export function ProjectAnalysis({ project, user }: { project: Project; user: Use
     );
   }
   const run = latest.data;
-  if (search.get('view') === 'dependencies') {
+  const view = search.get('view');
+  if (view === 'dependencies' || view === 'srs') {
+    const name = view === 'srs' ? 'Software Requirements Specification' : 'Dependency Graph';
+    const Workspace = view === 'srs' ? SrsWorkspace : DependencyWorkspace;
     const approved = brief.data;
     if (brief.isPending) return <p role="status">Checking brief approval…</p>;
     if (brief.isError) return <div className="surface spec-panel">
@@ -74,13 +78,13 @@ export function ProjectAnalysis({ project, user }: { project: Project; user: Use
     </div>;
     if (approved?.status !== 'approved' || run?.status !== 'analysis_completed' || run.id !== approved.run_id) {
       return <div className="surface spec-panel">
-        <h2>Dependency Graph</h2>
-        <p>Approve the current Project Brief to unlock its Dependency Graph.</p>
+        <h2>{name}</h2>
+        <p>Approve the current Project Brief to unlock its {view === 'srs' ? 'SRS' : name}.</p>
         <Link className="button button--secondary mt-3" to="?view=brief">Open Project Brief</Link>
       </div>;
     }
-    return <Suspense fallback={<p role="status">Loading dependency graph…</p>}>
-      <DependencyWorkspace key={approved.version} project={project} user={user} brief={approved}
+    return <Suspense fallback={<p role="status">Loading {view === 'srs' ? 'SRS' : 'dependency graph'}…</p>}>
+      <Workspace key={approved.version} project={project} user={user} brief={approved}
         refresh={() => { void brief.refetch(); void latest.refetch(); }} />
     </Suspense>;
   }
