@@ -4,7 +4,7 @@ import logging
 from google.api_core.exceptions import GoogleAPIError
 
 from app.ai.graph import analyze
-from app.ai.models import Source, Stage
+from app.ai.models import Conflict, Source, Stage
 from app.ai.provider import Model, ModelUnavailable
 from app.ai.validation import InvalidAgentOutput
 from app.repositories.analysis_runs import RunStore
@@ -53,7 +53,15 @@ class AnalysisWorker:
                 sources = [Source(id="request", text=project.request)]
                 sources.extend(Source(id=f"document-{i}", text=item.text)
                                for i, item in enumerate(project.documents, start=1))
-                result = await analyze(self.model, sources, progress)
+                targets = {}
+                for i, answer in enumerate(record.get("clarifications", []), start=1):
+                    source_id = f"clarification-{i}"
+                    sources.append(Source(id=source_id, text=answer["text"]))
+                    targets[source_id] = answer["conflict_id"]
+                result = await analyze(
+                    self.model, sources, progress, clarification_targets=targets,
+                    known_conflicts=[Conflict.model_validate(item) for item in record.get("known_conflicts", [])],
+                )
                 result_json = result.model_dump_json()
                 if len(result_json.encode("utf-8")) > 750_000:
                     raise InvalidAgentOutput("Analysis exceeded the result limit.")
