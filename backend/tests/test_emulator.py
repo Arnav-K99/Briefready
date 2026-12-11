@@ -156,3 +156,18 @@ def test_save_can_be_retried_without_duplicate_projects(api):
     conflict = api.post("/api/v1/projects", json={**payload, "title": "Different project"}, headers=headers)
     assert conflict.status_code == 409
     assert len(api.get("/api/v1/projects", headers=headers).json()["items"]) == 1
+
+
+def test_only_configured_frontend_origin_gets_auth_preflight(api):
+    headers = {
+        "Access-Control-Request-Method": "POST",
+        "Access-Control-Request-Headers": "authorization, content-type",
+    }
+    configured = "http://127.0.0.1:5173"
+    route = "/api/v1/projects"
+    allowed = api.options(route, headers={**headers, "Origin": configured})
+    denied = api.options(route, headers={**headers, "Origin": "https://foreign-app.example"})
+    assert allowed.status_code == 200
+    assert allowed.headers["access-control-allow-origin"] == configured
+    assert denied.status_code == 400
+    assert "access-control-allow-origin" not in denied.headers
