@@ -18,6 +18,7 @@ from app.api.briefs import router as briefs_router
 from app.api.dependency_graphs import router as dependency_graphs_router
 from app.api.projects import router
 from app.api.specification import router as specification_router
+from app.api.srs import router as srs_router
 from app.config import Settings
 from app.repositories.analysis_runs import RunStore
 from app.repositories.projects import Projects
@@ -71,6 +72,7 @@ def create_app(model: Model | None = None) -> FastAPI:
     app.include_router(router)
     app.include_router(analysis_router)
     app.include_router(specification_router)
+    app.include_router(srs_router)
     app.include_router(briefs_router)
     app.include_router(dependency_graphs_router)
 
