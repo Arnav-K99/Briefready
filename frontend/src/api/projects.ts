@@ -27,7 +27,7 @@ export class ApiError extends Error {
 
 const baseUrl = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
 
-async function api<T>(user: User, path: string, options: RequestInit = {}): Promise<T> {
+export async function api<T>(user: User, path: string, options: RequestInit = {}): Promise<T> {
   if (!baseUrl) throw new ApiError(503, 'The saved projects service is not configured.');
   const token = await user.getIdToken();
   let response: Response;
