@@ -1,4 +1,5 @@
-from contextlib import asynccontextmanager
+import asyncio
+from contextlib import asynccontextmanager, suppress
 from uuid import uuid4
 
 import firebase_admin
@@ -10,13 +11,19 @@ from firebase_admin import firestore
 from google.api_core.exceptions import GoogleAPIError
 from google.auth.credentials import AnonymousCredentials
 
+from app.ai.provider import Model, NVIDIA, NVIDIAConfig
+from app.api.analysis import router as analysis_router
 from app.api.body_limit import BodyLimit
 from app.api.projects import router
 from app.config import Settings
+from app.repositories.analysis_runs import RunStore
+from app.repositories.projects import Projects
+from app.services.analysis_worker import AnalysisWorker
 
 
-def create_app() -> FastAPI:
+def create_app(model: Model | None = None) -> FastAPI:
     settings = Settings.from_env()
+    provider_config = NVIDIAConfig.from_env() if model is None else None
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -28,14 +35,29 @@ def create_app() -> FastAPI:
         try:
             app.state.firebase = firebase
             app.state.db = firestore.client(app=firebase)
+            provider = NVIDIA(provider_config) if provider_config else None
+            active_model = model if model is not None else provider
+            task = None
             try:
+                app.state.analysis_runs = RunStore(app.state.db)
+                app.state.analysis_worker = None
+                if active_model is not None:
+                    worker = AnalysisWorker(active_model, Projects(app.state.db), app.state.analysis_runs)
+                    app.state.analysis_worker = worker
+                    task = asyncio.create_task(worker.run())
                 yield
             finally:
+                if task is not None:
+                    task.cancel()
+                    with suppress(asyncio.CancelledError):
+                        await task
+                if provider is not None:
+                    await provider.close()
                 app.state.db.close()
         finally:
             firebase_admin.delete_app(firebase)
 
-    app = FastAPI(title="BriefReady API", version="0.2.0", lifespan=lifespan)
+    app = FastAPI(title="BriefReady API", version="0.3.0", lifespan=lifespan)
     app.add_middleware(BodyLimit)
     app.add_middleware(
         CORSMiddleware,
@@ -44,6 +66,7 @@ def create_app() -> FastAPI:
         allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
     )
     app.include_router(router)
+    app.include_router(analysis_router)
 
     @app.get("/health", tags=["service"])
     def health():
@@ -53,8 +76,12 @@ def create_app() -> FastAPI:
     async def invalid_request(_request: Request, error: RequestValidationError):
         # FastAPI's default includes raw field values. Client text stays out of errors.
         fields = [{"location": item["loc"], "type": item["type"]} for item in error.errors()]
+        message = (
+            "Choose a saved project and confirm external processing."
+            if _request.url.path == "/api/v1/analyze" else "Check the request fields."
+        )
         return JSONResponse(
-            {"detail": {"code": "invalid_request", "message": "Check the project title, request and attachments.", "fields": fields}},
+            {"detail": {"code": "invalid_request", "message": message, "fields": fields}},
             status_code=422,
         )
 
