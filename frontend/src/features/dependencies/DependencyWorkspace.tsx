@@ -1,0 +1,66 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { User } from 'firebase/auth';
+import { Printer } from 'lucide-react';
+import { useSyncExternalStore } from 'react';
+import { Link } from 'react-router-dom';
+import { dependencyApi } from '../../api/dependencies';
+import type { Brief } from '../../api/briefs';
+import type { Project } from '../../api/projects';
+import { Button } from '../../components/Button';
+import { firebaseAuth } from '../auth/firebase';
+import { GraphView } from './GraphView';
+
+const compact = '(max-width: 680px)';
+function subscribe(callback: () => void) {
+  const query = window.matchMedia(compact);
+  query.addEventListener('change', callback);
+  return () => query.removeEventListener('change', callback);
+}
+
+export default function DependencyWorkspace({ project, user, brief, refresh }: {
+  project: Project; user: User; brief: Brief; refresh: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const narrow = useSyncExternalStore(subscribe, () => window.matchMedia(compact).matches);
+  const key = ['projects', user.uid, project.id, 'dependency', brief.version, brief.run_id] as const;
+  const graph = useQuery({ queryKey: key, queryFn: ({ signal }) => dependencyApi.get(user, project.id, signal) });
+  const generate = useMutation({
+    mutationFn: () => dependencyApi.generate(user, project.id),
+    onSuccess: async (saved) => {
+      await queryClient.cancelQueries({ queryKey: key, exact: true });
+      if (firebaseAuth?.currentUser?.uid !== user.uid) return;
+      if (saved.brief_version !== brief.version || saved.run_id !== brief.run_id) {
+        refresh();
+        return;
+      }
+      queryClient.setQueryData(key, saved);
+    },
+  });
+  if (graph.isPending) return <p role="status">Loading dependency graph…</p>;
+  if (graph.isError || (graph.data && (graph.data.brief_version !== brief.version || graph.data.run_id !== brief.run_id))) {
+    return <div className="surface spec-panel"><p role="alert">{graph.error?.message ?? 'The approved brief has changed.'}</p>
+      <Button className="mt-3" onClick={() => { refresh(); void graph.refetch(); }}>Refresh approval</Button></div>;
+  }
+  return (
+    <section className="dependency-workspace" aria-labelledby="dependency-title">
+      <div className="spec-heading dependency-heading">
+        <div><h2 id="dependency-title">Dependency Graph</h2><p>Approved Project Brief · Version {brief.version}</p></div>
+        {graph.data && <Button onClick={() => window.print()}><Printer size={16} aria-hidden="true" />Print graph</Button>}
+      </div>
+      {graph.data ? (
+        <GraphView key={`${graph.data.brief_version}:${narrow}`} graph={graph.data} project={project} narrow={narrow} />
+      ) : (
+        <section className="surface spec-panel">
+          <p>Map the confirmed requirements, their sub-features and explicit dependencies.</p>
+          {generate.isError && <p role="alert" className="field-error">{generate.error.message}</p>}
+          <div className="spec-actions mt-3">
+            <Button variant="primary" disabled={generate.isPending} onClick={() => generate.mutate()}>
+              {generate.isPending ? 'Generating…' : 'Generate dependency graph'}
+            </Button>
+            <Link className="button button--quiet" to="?view=brief">View approved brief</Link>
+          </div>
+        </section>
+      )}
+    </section>
+  );
+}

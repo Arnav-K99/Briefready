@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { signOut } from 'firebase/auth';
 import { Link, NavLink, Outlet, useLocation, useMatches } from 'react-router-dom';
-import { ChevronRight, ClipboardList, FileText, FolderOpen, MessagesSquare, Plus, Reply } from 'lucide-react';
+import { ChevronRight, ClipboardList, FileText, FolderOpen, GitFork, MessagesSquare, Plus, Reply } from 'lucide-react';
 import { Button } from '../components/Button';
 import type { Project } from '../api/projects';
 import { useAuth } from '../features/auth/AuthProvider';
 import { firebaseAuth } from '../features/auth/firebase';
+import { useBrief } from '../features/brief/useBrief';
 import { useDraft } from '../features/intake/draft';
 
 const projectStages = [
@@ -21,6 +22,7 @@ export function WorkspaceLayout() {
   const savedProjectId = /^\/projects\/([a-f0-9]{32})$/.exec(pathname)?.[1];
   const stage = new URLSearchParams(search).get('view') ?? 'specification';
   const { user, ready } = useAuth();
+  const brief = useBrief(user, savedProjectId);
   const { data: savedProject } = useQuery<Project>({
     queryKey: ['projects', user?.uid, savedProjectId],
     enabled: false,
@@ -92,6 +94,11 @@ export function WorkspaceLayout() {
               <Icon aria-hidden="true" />{title}
             </Link>
           ))}
+          {savedProjectId && brief.data?.status === 'approved' && (
+            <Link to={`${pathname}?view=dependencies`} aria-current={stage === 'dependencies' ? 'page' : undefined} className="nav-item">
+              <GitFork aria-hidden="true" />Dependency Graph
+            </Link>
+          )}
         </nav>
         <p className="sidebar-note">Drafts reset when you refresh or close this tab.</p>
       </aside>

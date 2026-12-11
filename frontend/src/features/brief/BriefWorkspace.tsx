@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { User } from 'firebase/auth';
 import { Copy, PencilLine, Printer } from 'lucide-react';
 import { lazy, Suspense, useRef, useState } from 'react';
@@ -11,6 +11,7 @@ import { Button } from '../../components/Button';
 import { firebaseAuth } from '../auth/firebase';
 import { DocumentContent, documentText } from './BriefDocument';
 import { BriefHistory } from './BriefHistory';
+import { briefKey, useBrief } from './useBrief';
 
 const BriefEditor = lazy(() => import('./BriefEditor'));
 const labels = { draft: 'Draft', approved: 'Approved', returned: 'Returned for clarification', outdated: 'Previous analysis' };
@@ -18,8 +19,8 @@ const labels = { draft: 'Draft', approved: 'Approved', returned: 'Returned for c
 export default function BriefWorkspace({ project, user, run }: { project: Project; user: User; run: AnalysisRun | null }) {
   const queryClient = useQueryClient();
   const [, setSearch] = useSearchParams();
-  const key = ['projects', user.uid, project.id, 'brief', run?.id, run?.status] as const;
-  const brief = useQuery({ queryKey: key, queryFn: ({ signal }) => briefApi.get(user, project.id, signal) });
+  const key = briefKey(user.uid, project.id);
+  const brief = useBrief(user, project.id);
   const [editing, setEditing] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [refining, setRefining] = useState(false);

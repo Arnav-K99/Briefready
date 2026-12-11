@@ -2,8 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { User } from 'firebase/auth';
 import { CircleAlert, LoaderCircle } from 'lucide-react';
 import type { FormEvent } from 'react';
-import { lazy, Suspense, useRef } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useRef } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { analysisApi, running } from '../../api/analysis';
 import type { AnalysisAction } from '../../api/analysis';
 import type { Project } from '../../api/projects';
@@ -11,7 +11,9 @@ import { Button } from '../../components/Button';
 import { firebaseAuth } from '../auth/firebase';
 import { SourcePreview } from '../intake/SourcePreview';
 import { ConflictCard } from './ConflictCard';
+import { briefKey, useBrief } from '../brief/useBrief';
 
+const DependencyWorkspace = lazy(() => import('../dependencies/DependencyWorkspace'));
 const BriefWorkspace = lazy(() => import('../brief/BriefWorkspace'));
 const SpecificationWorkspace = lazy(() => import('../specification/SpecificationWorkspace'));
 
@@ -25,6 +27,7 @@ const stageLabel = {
 export function ProjectAnalysis({ project, user }: { project: Project; user: User }) {
   const queryClient = useQueryClient();
   const [search] = useSearchParams();
+  const brief = useBrief(user, project.id);
   const key = ['projects', user.uid, project.id, 'analysis'] as const;
   const lastSubmit = useRef<{ fingerprint: string; key: string }>(null);
   const latest = useQuery({
@@ -32,6 +35,12 @@ export function ProjectAnalysis({ project, user }: { project: Project; user: Use
     queryFn: ({ signal }) => analysisApi.latest(user, project.id, signal),
     refetchInterval: (query) => running(query.state.data) ? 1400 : false,
   });
+  const runId = latest.data?.id;
+  const runStatus = latest.data?.status;
+  useEffect(() => {
+    if (runId) void queryClient.invalidateQueries({ queryKey: briefKey(user.uid, project.id), exact: true });
+  }, [project.id, queryClient, runId, runStatus, user.uid]);
+
   const submit = useMutation({
     mutationFn: (action: AnalysisAction) => {
       const fingerprint = JSON.stringify(action);
@@ -56,6 +65,25 @@ export function ProjectAnalysis({ project, user }: { project: Project; user: Use
     );
   }
   const run = latest.data;
+  if (search.get('view') === 'dependencies') {
+    const approved = brief.data;
+    if (brief.isPending) return <p role="status">Checking brief approval…</p>;
+    if (brief.isError) return <div className="surface spec-panel">
+      <p role="alert">{brief.error.message}</p>
+      <Button onClick={() => void brief.refetch()}>Check approval again</Button>
+    </div>;
+    if (approved?.status !== 'approved' || run?.status !== 'analysis_completed' || run.id !== approved.run_id) {
+      return <div className="surface spec-panel">
+        <h2>Dependency Graph</h2>
+        <p>Approve the current Project Brief to unlock its Dependency Graph.</p>
+        <Link className="button button--secondary mt-3" to="?view=brief">Open Project Brief</Link>
+      </div>;
+    }
+    return <Suspense fallback={<p role="status">Loading dependency graph…</p>}>
+      <DependencyWorkspace key={approved.version} project={project} user={user} brief={approved}
+        refresh={() => { void brief.refetch(); void latest.refetch(); }} />
+    </Suspense>;
+  }
   if (search.get('view') === 'brief') {
     return <Suspense fallback={<p role="status">Loading project brief…</p>}>
       <BriefWorkspace key={project.id} project={project} user={user} run={run} />
