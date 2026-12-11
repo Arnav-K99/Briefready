@@ -5,6 +5,9 @@ from typing import Protocol
 from urllib.parse import urlsplit
 
 from openai import APIConnectionError, APIStatusError, AsyncOpenAI, OpenAIError
+import httpx
+
+from .timing import NVIDIA_REQUEST_TIMEOUT
 
 
 class ModelUnavailable(Exception):
@@ -43,7 +46,8 @@ class NVIDIA:
     def __init__(self, config: NVIDIAConfig, client: AsyncOpenAI | None = None):
         self.model = config.model
         self.client = client or AsyncOpenAI(
-            api_key=config.api_key, base_url=config.base_url, timeout=22.0, max_retries=0,
+            api_key=config.api_key, base_url=config.base_url,
+            timeout=httpx.Timeout(NVIDIA_REQUEST_TIMEOUT, connect=8.0), max_retries=0,
         )
 
     async def close(self):

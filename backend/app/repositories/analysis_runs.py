@@ -4,6 +4,7 @@ import json
 from uuid import uuid4
 
 from app.ai.models import Analysis
+from app.ai.timing import ANALYSIS_TIMEOUT
 from app.brief.document import generate_document
 from app.repositories.briefs import append_version
 from app.repositories.specifications import snapshot
@@ -12,7 +13,7 @@ from google.cloud import firestore
 from google.cloud.firestore_v1.base_query import FieldFilter
 
 
-LEASE = timedelta(minutes=3)
+LEASE = timedelta(seconds=ANALYSIS_TIMEOUT + 60)
 MAX_ATTEMPTS = 2
 MIN_INTERVAL = timedelta(seconds=10)
 

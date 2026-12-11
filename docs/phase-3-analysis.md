@@ -6,7 +6,7 @@ Phase 3 adds NVIDIA Nemotron inference, the four-agent LangGraph pipeline, and a
 
 Follow the [local Firebase runbook](phase-2-local.md). Reinstall `backend/requirements-dev.txt` in the backend virtual environment. Start the API with the Firebase and CORS variables from the runbook, then supply `NVIDIA_API_KEY` to the server process from a private local environment or a secret manager. The default model is `nvidia/nemotron-3-ultra-550b-a55b` at `https://integrate.api.nvidia.com/v1`. Both values are configurable. The key stays on the backend. Without it, sign-in and project storage remain available and starting analysis returns 503.
 
-The [NVIDIA model documentation](https://build.nvidia.com/nvidia/nemotron-3-ultra-550b-a55b) describes an OpenAI-compatible endpoint. BriefReady requests JSON as model text and validates it locally with Pydantic and domain checks. The NVIDIA client has a per-call timeout and one retry on a connection or server failure. An agent gets one correction attempt for invalid output. The entire run has a 145-second budget.
+The [NVIDIA model documentation](https://build.nvidia.com/nvidia/nemotron-3-ultra-550b-a55b) describes an OpenAI-compatible endpoint. BriefReady requests JSON as model text and validates it locally with Pydantic and domain checks. The NVIDIA client allows 65 seconds for a response and one retry on a connection or server failure. An agent gets one correction attempt for invalid output. The entire run has a five-minute budget with an additional minute on the worker lease for publishing the result.
 
 ## API
 

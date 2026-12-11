@@ -6,12 +6,12 @@ from google.api_core.exceptions import GoogleAPIError
 from app.ai.graph import analyze
 from app.ai.models import Conflict, Source, Stage
 from app.ai.provider import Model, ModelUnavailable
+from app.ai.timing import ANALYSIS_TIMEOUT
 from app.ai.validation import InvalidAgentOutput, stable_id
 from app.repositories.analysis_runs import RunStore
 from app.repositories.projects import Projects
 
 logger = logging.getLogger(__name__)
-ANALYSIS_TIMEOUT = 145
 
 
 class LeaseLost(Exception):

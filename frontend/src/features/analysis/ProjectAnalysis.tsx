@@ -3,6 +3,7 @@ import type { User } from 'firebase/auth';
 import { CircleAlert, LoaderCircle } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { lazy, Suspense, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { analysisApi, running } from '../../api/analysis';
 import type { AnalysisAction } from '../../api/analysis';
 import type { Project } from '../../api/projects';
@@ -11,6 +12,7 @@ import { firebaseAuth } from '../auth/firebase';
 import { SourcePreview } from '../intake/SourcePreview';
 import { ConflictCard } from './ConflictCard';
 
+const BriefWorkspace = lazy(() => import('../brief/BriefWorkspace'));
 const SpecificationWorkspace = lazy(() => import('../specification/SpecificationWorkspace'));
 
 const stageLabel = {
@@ -22,6 +24,7 @@ const stageLabel = {
 
 export function ProjectAnalysis({ project, user }: { project: Project; user: User }) {
   const queryClient = useQueryClient();
+  const [search] = useSearchParams();
   const key = ['projects', user.uid, project.id, 'analysis'] as const;
   const lastSubmit = useRef<{ fingerprint: string; key: string }>(null);
   const latest = useQuery({
@@ -53,6 +56,11 @@ export function ProjectAnalysis({ project, user }: { project: Project; user: Use
     );
   }
   const run = latest.data;
+  if (search.get('view') === 'brief') {
+    return <Suspense fallback={<p role="status">Loading project brief…</p>}>
+      <BriefWorkspace key={project.id} project={project} user={user} run={run} />
+    </Suspense>;
+  }
   if (run && running(run)) {
     return (
       <div className="surface analysis-notice" role="status">
