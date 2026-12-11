@@ -296,8 +296,6 @@
   .brief-version-list :is(span,time) { font-size: 13px; color: var(--text-muted); }
   .brief-version-preview { padding: 12px; min-width: 0; background: var(--field-surface); border: 1px solid var(--divider); border-radius: var(--control-radius); overflow-wrap: anywhere; }
   .brief-preview-heading { margin-bottom: 12px; }
-  .brief-compare { display: grid; gap: 12px; }
-  .brief-compare pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 44vh; overflow: auto; font: inherit; margin-top: 5px; }
 }
 
 @media (min-width: 1000px) {
@@ -306,7 +304,6 @@
 
 @media (min-width: 650px) {
   .brief-version-grid { grid-template-columns: minmax(140px, .8fr) minmax(0, 2.2fr); }
-  .brief-compare { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media print {
@@ -384,4 +381,22 @@
   .srs-entry .requirement-quote { background: transparent; padding: 2pt 0 2pt 8pt; border-left: 1pt solid var(--divider); border-radius: 0; }
   .srs-entry blockquote { break-inside: avoid; }
   .srs-section + .srs-section { margin-top: 14pt; }
+}
+
+@layer components {
+  .brief-version-metadata, .brief-restore p { color: var(--text-muted); font-size: 13px; }
+  .brief-version-metadata { margin-bottom: 12px; }
+  .brief-compare-picker, .brief-show-unchanged { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 44px; }
+  .brief-compare-picker { margin-bottom: 10px; font-weight: 700; }
+  .brief-compare-picker select { min-height: 44px; max-width: 100%; padding: 5px 10px; border: 1px solid var(--field-border); border-radius: var(--control-radius); background: var(--surface); color: var(--text-main); }
+  .brief-compare-picker select:focus-visible, .brief-show-unchanged input:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+  .brief-diff h4 { font-weight: 700; }
+  .brief-diff p { margin-block: 4px; }
+  .brief-diff-list { display: grid; gap: 5px; }
+  .brief-diff-row { padding: 8px 10px; border-radius: var(--control-radius); background: var(--canvas); }
+  .brief-diff-row--removed { background: var(--accent-soft); color: var(--accent); }
+  .brief-diff-row--added { background: var(--action-soft); color: var(--action); }
+  .brief-diff-row span { font-size: 12px; font-weight: 700; }
+  .brief-diff-row p { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .brief-restore { margin-top: 16px; display: grid; gap: 8px; justify-items: start; }
 }
