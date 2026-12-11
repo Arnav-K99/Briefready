@@ -1,0 +1,109 @@
+import { useEffect, useRef, useState } from 'react';
+import { signOut } from 'firebase/auth';
+import { Link, NavLink, Outlet, useLocation, useMatches } from 'react-router-dom';
+import { ChevronRight, ClipboardList, FileText, FolderOpen, MessagesSquare, Plus, Reply } from 'lucide-react';
+import { Button } from '../components/Button';
+import { useAuth } from '../features/auth/AuthProvider';
+import { firebaseAuth } from '../features/auth/firebase';
+import { useDraft } from '../features/intake/draft';
+
+const upcoming = [
+  { title: 'Specification', Icon: ClipboardList },
+  { title: 'Client questions', Icon: MessagesSquare },
+  { title: 'Client responses', Icon: Reply },
+  { title: 'Project brief', Icon: FileText },
+];
+
+export function WorkspaceLayout() {
+  const { pathname } = useLocation();
+  const { user, ready } = useAuth();
+  const [leaving, setLeaving] = useState(false);
+  const [signOutError, setSignOutError] = useState('');
+
+  async function leaveAccount() {
+    if (!firebaseAuth || leaving) return;
+    if (hasDraft && !sample && !window.confirm('Sign out and discard your unsaved draft?')) return;
+    setLeaving(true);
+    setSignOutError('');
+    try {
+      await signOut(firebaseAuth);
+    } catch {
+      setSignOutError('Could not sign out. Try again.');
+    } finally {
+      setLeaving(false);
+    }
+  }
+  const pageTitle = (useMatches().at(-1)?.handle as { title?: string } | undefined)?.title ?? 'Workspace';
+  const hasRequest = useDraft((state) => Boolean(state.request.trim()));
+  const hasDraft = useDraft((state) => Boolean(state.request || state.documents.length));
+  const sample = useDraft((state) => state.sample);
+  const mainRef = useRef<HTMLElement>(null);
+  const previousPath = useRef(pathname);
+
+  useEffect(() => {
+    document.title = `${pageTitle} | BriefReady`;
+    if (previousPath.current !== pathname) {
+      mainRef.current?.focus();
+      window.scrollTo(0, 0);
+      previousPath.current = pathname;
+    }
+  }, [pageTitle, pathname]);
+
+  useEffect(() => {
+    if (!hasDraft) return;
+    function warnAboutDraft(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    window.addEventListener('beforeunload', warnAboutDraft);
+    return () => window.removeEventListener('beforeunload', warnAboutDraft);
+  }, [hasDraft]);
+
+  return (
+    <div className="workspace">
+      <a className="skip-link" href="#main-content">Skip to content</a>
+      <aside className="sidebar">
+        <Link to="/" className="wordmark" aria-label="BriefReady home" translate="no">
+          <span className="wordmark-icon" aria-hidden="true">b.</span>
+          briefready
+        </Link>
+        <div className="workspace-card">
+          <FolderOpen aria-hidden="true" size={17} />
+          <div className="min-w-0">
+            <div className="workspace-label">Current project</div>
+            <div className="font-semibold">{sample?.name ?? (hasDraft ? 'Untitled project' : 'New project')}</div>
+          </div>
+        </div>
+        <nav aria-label="Project workflow" className="workflow">
+          <NavLink to="/" end className="nav-item"><Plus aria-hidden="true" />New project</NavLink>
+          {hasRequest && <NavLink to="/review" className="nav-item"><FolderOpen aria-hidden="true" />Request review</NavLink>}
+          {user && <NavLink to="/projects" className="nav-item"><FileText aria-hidden="true" />Saved projects</NavLink>}
+          <ul className="upcoming" aria-label="Later workflow stages">
+            {upcoming.map(({ title, Icon }) => (
+              <li className="nav-item future-item" key={title}><Icon aria-hidden="true" />{title}</li>
+            ))}
+          </ul>
+        </nav>
+        <p className="sidebar-note">Drafts reset when you refresh or close this tab.</p>
+      </aside>
+      <div className="min-w-0">
+        <header className="topbar">
+          <div className="breadcrumb">
+            <span>Workspace</span><ChevronRight size={14} aria-hidden="true" />
+            <span aria-current="page">{pageTitle}</span>
+          </div>
+          <div className="account-controls">
+            {(sample || !user) && <span className="mode">{sample ? 'Demo Data' : 'Local workspace'}</span>}
+            {ready && (user ? (
+              <Button variant="quiet" onClick={() => void leaveAccount()} disabled={leaving}>
+                {leaving ? 'Signing out…' : 'Sign out'}
+              </Button>
+            ) : <Link to="/sign-in" className="button button--quiet">Sign in</Link>)}
+          </div>
+          {signOutError && <p className="field-error" role="alert">{signOutError}</p>}
+        </header>
+        <main id="main-content" className="page" ref={mainRef} tabIndex={-1}><Outlet /></main>
+      </div>
+    </div>
+  );
+}
