@@ -18,7 +18,8 @@ function EvidenceQuote({ evidence, project }: { evidence: Evidence; project: Pro
   const { source_id, quote } = evidence;
   const label = source_id === 'request' ? 'Original client request'
     : source_id.startsWith('document-') ? project.documents[Number(source_id.slice(9)) - 1]?.name ?? 'Supporting document'
-    : source_id.startsWith('response-') ? 'Client response' : 'Client clarification';
+    : source_id.startsWith('response-') ? 'Client response'
+    : source_id.startsWith('update-') ? 'Client update' : 'Client clarification';
   return <figure className="requirement-quote"><blockquote>{quote}</blockquote><figcaption>{label}</figcaption></figure>;
 }
 

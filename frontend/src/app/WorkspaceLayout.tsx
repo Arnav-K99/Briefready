@@ -13,6 +13,7 @@ const projectStages = [
   { title: 'Specification', view: 'specification', Icon: ClipboardList },
   { title: 'Client questions', view: 'questions', Icon: MessagesSquare },
   { title: 'Client responses', view: 'responses', Icon: Reply },
+  { title: 'Project brief', view: 'brief', Icon: FileText },
 ];
 
 export function WorkspaceLayout() {
@@ -91,9 +92,6 @@ export function WorkspaceLayout() {
               <Icon aria-hidden="true" />{title}
             </Link>
           ))}
-          <ul className="upcoming" aria-label="Later workflow stages">
-            <li className="nav-item future-item"><FileText aria-hidden="true" />Project brief</li>
-          </ul>
         </nav>
         <p className="sidebar-note">Drafts reset when you refresh or close this tab.</p>
       </aside>
