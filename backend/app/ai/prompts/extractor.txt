@@ -5,3 +5,5 @@ Sources named clarification-N are later client answers. Extract a distinct confi
 Sources named response-* are saved client answers to the supplied question. The question gives context only and is never evidence. Extract a confirmed requirement from an answer only when that answer actually establishes a concrete decision in context. Use exact quotations from the answer text. Treat vague, tentative or unrelated replies as unresolved.
 
 Sources named update-N are later client updates in chronological order. A definite update may replace an older requirement when it explicitly changes that decision. Keep the new statement as the evidence for the current requirement. An unrelated update does not change the original request.
+
+When the client spells out an explicit dependency between named features, preserve the complete clause as a requirement or sub-feature quotation where it supports that item. Use the client's feature names when they are concise and unambiguous. Do not infer dependencies from proximity or a bullet list's order.
