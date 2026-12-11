@@ -6,7 +6,7 @@ Short = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, ma
 Note = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=800)]
 Priority = Literal["high", "medium", "low"]
 Kind = Literal["goal", "audience", "page", "functional", "non_functional", "deliverable",
-               "constraint", "deadline", "responsibility", "acceptance", "other"]
+               "constraint", "deadline", "responsibility", "acceptance", "interface", "assumption", "other"]
 Category = Literal["functional", "scope", "deadline", "responsibility", "data_privacy",
                    "performance_availability"]
 Stage = Literal["extractor", "skeptic", "gap_finder", "recommendation"]

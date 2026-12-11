@@ -7,3 +7,5 @@ Sources named response-* are saved client answers to the supplied question. The 
 Sources named update-N are later client updates in chronological order. A definite update may replace an older requirement when it explicitly changes that decision. Keep the new statement as the evidence for the current requirement. An unrelated update does not change the original request.
 
 When the client spells out an explicit dependency between named features, preserve the complete clause as a requirement or sub-feature quotation where it supports that item. Use the client's feature names when they are concise and unambiguous. Do not infer dependencies from proximity or a bullet list's order.
+
+For downstream SRS generation, use interface for an explicitly named external system or integration contract, assumption for a presumption the client actually states, and acceptance for a stated acceptance criterion. Do not derive interface details, assumptions, numerical service targets, or acceptance commitments the client did not state.
