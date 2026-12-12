@@ -467,3 +467,23 @@ def test_accepted_recommendation_is_preserved_when_analysis_renames_the_requirem
     assert accepted.gaps == new_run.gaps
     reopened = reviewed_analysis(new_run, {tip.id: {"state": "rejected", "modification": None}})
     assert reopened.requirements[0].status == "unclear" and reopened.gaps
+
+
+def test_missing_food_shop_decisions_have_actionable_suggestions_on_saved_results():
+    from app.ai.models import Gap
+    from app.repositories.specifications import reviewed_analysis
+
+    result, _ = invoke(ScriptedModel())
+    template = result.gaps[0].model_dump()
+    gaps = [
+        Gap.model_validate(template | {"id": f"GAP-{i}", "decision": decision})
+        for i, decision in enumerate(("Menu items", "Payment method", "Delivery area"))
+    ]
+    saved = result.model_copy(update={"gaps": gaps, "recommendations": []})
+    reviewed = reviewed_analysis(saved, {})
+    suggestions = {item.requirement_id: item.title for item in reviewed.recommendations
+                   if item.title != "Defer this decision"}
+    assert [suggestions[item.id] for item in gaps] == [
+        "Use an owner-managed catalog", "Use hosted checkout", "Let the owner configure fulfillment",
+    ]
+    assert reviewed.gaps == gaps

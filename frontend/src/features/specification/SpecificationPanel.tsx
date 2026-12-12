@@ -49,6 +49,7 @@ export function SpecificationPanel({ spec, project, busy, onEdit, onRerun, copy 
   onRerun: () => void; copy: Copy;
 }) {
   const { requirements, issues, deliverables, resolutions, recommendations } = spec.analysis;
+  const suggestedTargets = new Set(recommendations.map((item) => item.requirement_id));
   const ambiguityCount = issues.filter((issue) => issue.issue_type === 'ambiguity').length;
   const questions = spec.questions.filter((item) => item.current);
   const replacedQuestions = new Set(questions.map(({ question }) => question.follow_up?.previous_question_id));
@@ -116,6 +117,7 @@ export function SpecificationPanel({ spec, project, busy, onEdit, onRerun, copy 
                         <span className="requirement-summary">
                           <code>{item.id}</code><strong>{item.title}</strong>
                           {item.sub_features.length > 0 && <span className="requirement-sub-count">{item.sub_features.length} {item.sub_features.length === 1 ? 'sub-feature' : 'sub-features'}</span>}
+                          {status === 'unclear' && suggestedTargets.has(item.id) && <span className="requirement-sub-count">View suggestion</span>}
                         </span>
                         <span className="summary-labels"><Label value={item.status} /><Label value={item.criticality} dimension="criticality" /><ChevronDown size={16} aria-hidden="true" /></span>
                       </summary>
@@ -136,7 +138,9 @@ export function SpecificationPanel({ spec, project, busy, onEdit, onRerun, copy 
                   );
                 })}
                 {gaps.map(({ question }) => <details className="requirement-card" data-status={status} key={question.id}>
-                  <summary><span className="requirement-summary"><code>{question.id}</code><strong>{question.decision}</strong></span>
+                  <summary><span className="requirement-summary"><code>{question.id}</code><strong>{question.decision}</strong>
+                    {suggestedTargets.has(question.id) && <span className="requirement-sub-count">View suggestion</span>}
+                  </span>
                     <span className="summary-labels"><Label value={status} /><Label value={question.priority} dimension="priority" /><ChevronDown size={16} aria-hidden="true" /></span></summary>
                   <div className="requirement-content">
                     <p>{question.reason}</p>

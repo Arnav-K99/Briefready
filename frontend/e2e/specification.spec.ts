@@ -39,6 +39,7 @@ for (const width of [375, 1440]) {
     await expect(page.locator('#requirements-list [data-status="missing"]')).toHaveCount(1);
     await expect(page.locator('#requirements-list [data-status="confirmed"]')).toHaveCount(0);
     const missingCard = page.locator('#requirements-list details[data-status="missing"]');
+    await expect(missingCard.locator('summary')).toContainText('View suggestion');
     await missingCard.locator('summary').click();
     await expect(missingCard.getByRole('heading', { name: 'Use WCAG AA for the listing' })).toBeVisible();
     await missingCard.getByRole('button', { name: 'Accept recommendation' }).click();
