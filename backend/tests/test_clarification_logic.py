@@ -140,10 +140,13 @@ def test_explicit_answer_does_not_reopen_against_the_statement_it_replaces(quest
         "category": "functional",
     })
     visible = current_conflicts([original, duplicate], [{"conflict_id": original.id, "text": answer}])
-    assert [item.id for item in visible] == [original.id]
-    assert visible[0].follow_up.question == duplicate.question
-    assert visible[0].first == original.second
-    assert visible[0].second.quote == answer.strip()
+    if settled:
+        assert not visible
+    else:
+        assert [item.id for item in visible] == [original.id]
+        assert visible[0].follow_up.question == duplicate.question
+        assert visible[0].first == original.second
+        assert visible[0].second.quote == answer.strip()
 
     class RepeatingModel:
         async def complete(self, _system, _payload):
@@ -224,3 +227,57 @@ def test_deadline_and_completion_reply_do_not_block_specification():
     other_date = card.model_copy(update={"second": Quote(source_id="other", quote="January 2027")})
     from app.ai.completion import completion_gap
     assert not completion_gap(other_date)
+
+
+@pytest.mark.parametrize("latest", ["No", "nothing else , final conclusion"])
+def test_final_scope_reply_beats_repeated_model_output(latest):
+    from app.ai.agents.skeptic import review
+    from app.ai.models import Conflict, Quote, Requirement
+
+    initial = Source(id="request", text="I want a website for selling my food.")
+    expansion = Source(id="update-1", text="Build the next unicorn company.")
+    question = "Should it remain a basic shop, or does the scope now include broader marketplace features?"
+    first_answer = Source(id="clarification-1", text="No", question=question)
+    final_answer = Source(id="clarification-2", text=latest, question=question)
+    first = Quote(source_id=initial.id, quote=initial.text)
+    second = Quote(source_id=expansion.id, quote=expansion.text)
+    original = Conflict(
+        id="CON-e91655cbbfa8eab1", category="scope", first=first, second=second,
+        requirement_ids=[], explanation="The model inferred additional features.", question=question,
+    )
+    repeated = original.model_copy(update={
+        "id": "CON-repeat", "category": "functional",
+        "first": Quote(source_id=first_answer.id, quote=first_answer.text),
+        "second": Quote(source_id=final_answer.id, quote=final_answer.text),
+    })
+    unrelated = original.model_copy(update={
+        "id": "CON-unrelated", "category": "deadline",
+        "first": Quote(source_id="date-1", quote="June 2027"),
+        "second": Quote(source_id="date-2", quote="July 2027"),
+        "question": "Which launch date is committed?",
+    })
+    answers = [{"conflict_id": original.id, "text": item.text} for item in (first_answer, final_answer)]
+    assert current_conflicts([original, repeated, unrelated], answers) == [unrelated]
+
+    class RepeatingModel:
+        async def complete(self, _system, _payload):
+            return json.dumps({"issues": [], "contradictions": [
+                item.model_dump(exclude={"id", "affected_requirements", "follow_up"})
+                for item in (original, repeated, unrelated)
+            ]})
+
+    requirements = [
+        Requirement(id="RQ-shop", title="Food shop", description=initial.text, kind="goal",
+                    status="confirmed", criticality="high", evidence=first, sub_features=[]),
+        Requirement(id="RQ-expansion", title="Expansion", description=expansion.text, kind="goal",
+                    status="confirmed", criticality="high", evidence=second, sub_features=[]),
+    ]
+    result, _, remaining, resolutions = asyncio.run(review(
+        RepeatingModel(), [initial, expansion, first_answer, final_answer,
+                           Source(id="date-1", text="June 2027"), Source(id="date-2", text="July 2027")],
+        requirements, [original],
+        {item.id: original.id for item in (first_answer, final_answer)},
+    ))
+    assert [item.question for item in remaining] == [unrelated.question]
+    assert {item.id for item in result if item.kind == "goal"} == {"RQ-shop"}
+    assert resolutions[0].evidence.quote == latest

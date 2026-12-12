@@ -1,6 +1,44 @@
+import re
+
 from .completion import completion_gap
-from .models import ClarificationFollowUp, Conflict, Quote, Source
+from .models import ClarificationFollowUp, Conflict, ConflictCandidate, Quote, Source
 from .scope_decisions import excluded_conflict, excluded_scope
+
+
+_UNDECIDED = re.compile(
+    r"\b(?:not sure|undecided|to be decided|to be confirmed|tbd|no decision|decide later|"
+    r"haven.t decided|don.t know|need to decide|either is fine)\b", re.IGNORECASE,
+)
+
+
+def is_final_answer(text: str, question: str = "") -> bool:
+    reply = text.strip().rstrip(".!?").casefold()
+    if not reply or _UNDECIDED.search(reply):
+        return False
+    # An affirmative reply does not choose between two incompatible alternatives.
+    return reply != "yes" or not re.search(r",?\s+or\s+(?:should|is|does|must|would|do)\b", question, re.I)
+
+
+def same_statement(first: Quote, second: Quote) -> bool:
+    return first.source_id == second.source_id and (first.quote in second.quote or second.quote in first.quote)
+
+
+def repeats_final_decision(
+    item: ConflictCandidate, original: Conflict, clarification_targets: dict[str, str],
+) -> bool:
+    first, second = item.first, item.second
+
+    def old_statement(quote: Quote) -> bool:
+        return any(same_statement(quote, old) for old in (original.first, original.second))
+
+    def belongs(quote: Quote) -> bool:
+        return clarification_targets.get(quote.source_id) == original.id
+    return (
+        (same_statement(first, original.first) and same_statement(second, original.second))
+        or (same_statement(first, original.second) and same_statement(second, original.first))
+        or (belongs(first) and (belongs(second) or old_statement(second)))
+        or (belongs(second) and old_statement(first))
+    )
 
 
 def current_conflicts(
@@ -15,6 +53,12 @@ def current_conflicts(
         for i, item in enumerate(clarifications, 1)
     ])
     targets = {f"clarification-{i}": item["conflict_id"] for i, item in enumerate(clarifications, 1)}
+    finalized = {
+        item["conflict_id"] for item in clarifications
+        if is_final_answer(item["text"], item.get("question") or questions.get(item["conflict_id"], ""))
+    }
+    origins = {item["id"]: Conflict.model_validate(item) for item in known_conflicts or [] if item["id"] in finalized}
+    origins.update({item.id: item for item in conflicts if item.id in finalized})
     replies: dict[str, list[Quote]] = {}
     for i, item in enumerate(clarifications, 1):
         replies.setdefault(item["conflict_id"], []).append(
@@ -39,7 +83,11 @@ def current_conflicts(
             break
     visible = []
     for item in conflicts:
-        if item.id in duplicates or excluded_conflict(item, exclusions) or (clarifications and completion_gap(item)):
+        if (
+            item.id in finalized or item.id in duplicates
+            or any(repeats_final_decision(item, original, targets) for original in origins.values())
+            or excluded_conflict(item, exclusions) or (clarifications and completion_gap(item))
+        ):
             continue
         answers = replies.get(item.id)
         if answers:

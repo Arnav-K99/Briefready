@@ -15,3 +15,5 @@ After reviewing a saved clarification, interpret concise option names in the con
 An explicit answer about what is required supersedes incompatible earlier answers on that decision. Accept "not required" when it answers a question about whether a named feature is required. The client does not need to retract the old answer in separate words or explain why they changed their mind. Use final_scope_exclusions as already settled, and do not ask how an excluded feature should work.
 
 A target deadline and missing or partial acceptance criteria can coexist. Do not report them as a contradiction. Accept a concise list of launch criteria as the client’s selection; examples in the question are optional and need not all be covered.
+
+The final_clarification_source mapping contains decisions already made by the client. Use the saved answer in context. Do not repeat that conflict, request reconfirmation, or compare historic versions of that answer as independent commitments. An ambition without a concrete change to the deliverable does not expand scope.

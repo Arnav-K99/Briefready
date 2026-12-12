@@ -1,5 +1,6 @@
 import re
 
+from ..clarifications import is_final_answer, repeats_final_decision
 from ..completion import completion_gap, completion_requirements
 from ..models import AffectedRequirement, ClarificationFollowUp, Conflict, ConflictCandidate, Quote, Requirement, Resolution, Review, Source
 from ..provider import Model
@@ -80,10 +81,19 @@ async def review(
     by_id = {item.id: item for item in requirements}
     latest_source = {conflict_id: source_id for source_id, conflict_id in clarification_targets.items()}
     source_text = {item.id: item.text for item in sources}
+    final_sources = {
+        clarification_targets[source.id]: source for source in sources
+        if source.id in clarification_targets and is_final_answer(source.text, source.question or "")
+    }
     exclusions = excluded_scope(sources)
+
+    def already_decided(item: ConflictCandidate) -> bool:
+        return any(repeats_final_decision(item, known[key], clarification_targets) for key in final_sources if key in known)
 
     def validate(output: Review) -> None:
         require_ids([item.requirement_id for item in output.issues], requirements)
+        output.contradictions = [item for item in output.contradictions if not already_decided(item)]
+        output.resolutions = [item for item in output.resolutions if item.conflict_id not in final_sources]
         unique(pair(item) for item in output.contradictions)
         for item in output.contradictions:
             require_ids(item.requirement_ids, requirements)
@@ -105,6 +115,7 @@ async def review(
         "requirements": [item.model_dump() for item in requirements],
         "known_conflicts": [item.model_dump() for item in known_conflicts],
         "latest_clarification_source": latest_source,
+        "final_clarification_source": {key: source.id for key, source in final_sources.items()},
         "final_scope_exclusions": {feature: evidence.model_dump() for feature, evidence in exclusions.items()},
     }, validate)
     issues = [
@@ -157,31 +168,39 @@ async def review(
             explanation="The client’s latest explicit scope decision supersedes the earlier statements.",
         ))
     cleared = {item.conflict_id for item in resolutions}
-    for conflict_id, source_id in latest_source.items():
+    keep_original_scope: set[str] = set()
+    for conflict_id, source in final_sources.items():
         conflict = known.get(conflict_id)
-        answer = source_text[source_id]
-        if not conflict or conflict_id in cleared or conflict_id in completion_cards or len(answer.strip()) > 1000 or _UNDECIDED.search(answer):
+        if not conflict or conflict_id in cleared or conflict_id in completion_cards:
             continue
-        linked_question = next((source.question for source in sources if source.id == source_id), None)
-        decision = selected_decision(conflict.model_copy(update={"question": linked_question or conflict.question}), answer)
-        if not decision:
-            continue
+        source_id, answer = source.id, source.text.strip()
+        question = source.question or conflict.question
+        decision = selected_decision(conflict.model_copy(update={"question": question}), answer)
+        if conflict.category == "scope" and (
+            re.match(r"^(?:nothing else|no (?:additional |broader )?scope)\b", answer, re.I)
+            or (answer.rstrip(".!").casefold() == "no" and re.search(
+                r"\b(?:expan\w*|broader|additional|scope now include)\b", question, re.I,
+            ))
+        ):
+            decision = "Keep the original project scope. No expansion was approved."
+            keep_original_scope.add(conflict_id)
         effective = next((
             item for item in requirements if item.status == "confirmed"
             and item.evidence.source_id == source_id and item.id not in flagged
-        ), None)
+        ), None) if not decision else None
         if effective is None:
             effective = Requirement(
                 id=stable_id("RQ", conflict_id, source_id, answer),
-                title="Client decision: " + decision[:143],
-                description=decision, kind="responsibility" if conflict.category == "responsibility" else "constraint",
+                title=f"Client decision on {conflict.category.replace('_', ' ')}",
+                description=(decision or answer)[:800],
+                kind="responsibility" if conflict.category == "responsibility" else "constraint",
                 status="confirmed", criticality="high", sub_features=[],
-                evidence=Quote(source_id=source_id, quote=answer.strip()),
+                evidence=Quote(source_id=source_id, quote=answer[:1000]),
             )
             requirements = [*requirements, effective]
         resolutions.append(Resolution(
             conflict_id=conflict_id, effective_requirement_id=effective.id, evidence=effective.evidence,
-            explanation="The client's answer selects a decision in the clarification question.",
+            explanation="The client’s saved clarification is the final decision for this conflict.",
         ))
         cleared.add(conflict_id)
 
@@ -197,10 +216,13 @@ async def review(
     follow_ups = {item.conflict_id: item for item in output.follow_ups if item.conflict_id in latest_source}
     conflicts_by_pair = {
         pair(item): item for item in known_conflicts
-        if item.id not in cleared and item.id not in completion_cards and parent_conflict(item) is None
+        if item.id not in cleared and item.id not in completion_cards and not already_decided(item)
+        and parent_conflict(item) is None
     }
     for item in [*explicit_deadline_conflicts(sources, requirements), *output.contradictions]:
         if excluded_conflict(item, exclusions) or completion_gap(item):
+            continue
+        if already_decided(item):
             continue
         parent = parent_conflict(item)
         if parent is not None:
@@ -238,7 +260,8 @@ async def review(
         if any(
             overlaps(candidate.evidence, old, sources)
             and (known[conflict_id].category != "data_privacy" or old.source_id.startswith("response-"))
-            for old in (known[conflict_id].first, known[conflict_id].second)
+            for old in ((known[conflict_id].second,) if conflict_id in keep_original_scope
+                        else (known[conflict_id].first, known[conflict_id].second))
         )
     }
     reviewed = [
