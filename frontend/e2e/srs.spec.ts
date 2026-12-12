@@ -57,6 +57,10 @@ for (const width of [390, 1440]) {
     await page.emulateMedia({ media: 'screen' });
     await nav.getByRole('link', { name: 'Project brief', exact: true }).click();
     await page.getByRole('button', { name: 'Return for clarification' }).click();
+    await page.getByRole('textbox', { name: 'New information from the client' }).fill('The launch deadline is 2027-05-01.');
+    await page.getByRole('checkbox', { name: /Send the request and client update/ }).check();
+    await page.getByRole('button', { name: 'Submit client update' }).click();
+    await expect(page).not.toHaveURL(/view=brief/);
     await expect(srsLink).toHaveCount(0);
     await page.goto(`${url}?view=srs`);
     await expect(page.getByText('Approve the current Project Brief to unlock its SRS.')).toBeVisible();

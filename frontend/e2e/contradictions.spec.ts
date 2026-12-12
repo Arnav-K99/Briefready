@@ -31,18 +31,23 @@ for (const width of [390, 1440]) {
     await page.screenshot({ path: test.info().outputPath('blocked.png'), fullPage: true, animations: 'disabled' });
 
     await page.getByRole('textbox', { name: 'Client’s clarification' }).fill('We’re not sure yet.');
-    await page.getByRole('button', { name: 'Submit clarification' }).click();
+    await page.getByRole('button', { name: 'Recheck saved clarifications' }).click();
     await expect(page.getByRole('heading', { name: 'Contradictions still need clarification' })).toBeVisible();
     await expect(page.getByRole('textbox', { name: 'Client’s clarification' })).toHaveValue('');
+    await expect(page.locator('.conflict-evidence figure').nth(0)).toContainText('Never build a vendor directory');
+    await expect(page.locator('.conflict-evidence figure').nth(1)).toContainText('We’re not sure yet.');
+    await expect(page.getByText('Why it’s still open', { exact: true })).toBeVisible();
+    await expect(page.getByText('First statement', { exact: true })).toBeVisible();
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Contradictions still need clarification' })).toBeVisible();
     await expect(page.getByText(original, { exact: true })).toHaveCount(0);
+    await expect(page.locator('.conflict-evidence figure').nth(1)).toContainText('We’re not sure yet.');
 
     await page.getByRole('textbox', { name: 'Client’s clarification' }).fill('Remove the vendor directory from scope.');
-    await page.getByRole('button', { name: 'Submit clarification' }).click();
+    await page.getByRole('button', { name: 'Recheck saved clarifications' }).click();
     await expect(page.getByRole('heading', { name: 'Project specification' })).toBeVisible();
     await page.getByText('Original client material', { exact: true }).click();
     await expect(page.getByText(original, { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Submit clarification' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Recheck saved clarifications' })).toHaveCount(0);
   });
 }

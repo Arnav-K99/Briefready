@@ -2,13 +2,16 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { signOut } from 'firebase/auth';
 import { Link, NavLink, Outlet, useLocation, useMatches } from 'react-router-dom';
-import { ChevronRight, ClipboardList, FileText, FolderOpen, GitFork, MessagesSquare, Plus, Reply } from 'lucide-react';
+import { ClipboardList, FileText, FolderOpen, GitFork, MessagesSquare, Plus, Reply } from 'lucide-react';
 import { Button } from '../components/Button';
 import type { Project } from '../api/projects';
 import { useAuth } from '../features/auth/AuthProvider';
 import { firebaseAuth } from '../features/auth/firebase';
 import { useBrief } from '../features/brief/useBrief';
+import { demoLink, demoPath, demoStages } from '../features/demo/market';
 import { useDraft } from '../features/intake/draft';
+
+const savedDateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
 const projectStages = [
   { title: 'Specification', view: 'specification', Icon: ClipboardList },
@@ -21,6 +24,9 @@ export function WorkspaceLayout() {
   const { pathname, search } = useLocation();
   const savedProjectId = /^\/projects\/([a-f0-9]{32})$/.exec(pathname)?.[1];
   const stage = new URLSearchParams(search).get('view') ?? 'specification';
+  const inDemo = pathname === demoPath;
+  const demoStage = demoStages.find(({ id }) => id === stage && search) ?? demoStages[0];
+  const pageKey = inDemo ? demoLink(demoStage.id) : pathname;
   const { user, ready } = useAuth();
   const brief = useBrief(user, savedProjectId);
   const { data: savedProject } = useQuery<Project>({
@@ -43,21 +49,25 @@ export function WorkspaceLayout() {
       setLeaving(false);
     }
   }
-  const pageTitle = (useMatches().at(-1)?.handle as { title?: string } | undefined)?.title ?? 'Workspace';
+  const routeTitle = (useMatches().at(-1)?.handle as { title?: string } | undefined)?.title ?? 'Workspace';
   const hasRequest = useDraft((state) => Boolean(state.request.trim()));
   const hasDraft = useDraft((state) => Boolean(state.request || state.documents.length));
   const sample = useDraft((state) => state.sample);
+  const projectTitle = inDemo ? 'Neighbourhood Market'
+    : savedProjectId ? savedProject?.title ?? 'Project'
+    : sample?.name;
+  const pageTitle = projectTitle ?? routeTitle;
   const mainRef = useRef<HTMLElement>(null);
-  const previousPath = useRef(pathname);
+  const previousPath = useRef(pageKey);
 
   useEffect(() => {
     document.title = `${pageTitle} | BriefReady`;
-    if (previousPath.current !== pathname) {
+    if (previousPath.current !== pageKey) {
       mainRef.current?.focus();
       window.scrollTo(0, 0);
-      previousPath.current = pathname;
+      previousPath.current = pageKey;
     }
-  }, [pageTitle, pathname]);
+  }, [pageTitle, pageKey]);
 
   useEffect(() => {
     if (!hasDraft) return;
@@ -81,13 +91,18 @@ export function WorkspaceLayout() {
           <FolderOpen aria-hidden="true" size={17} />
           <div className="min-w-0">
             <div className="workspace-label">Current project</div>
-            <div className="font-semibold">{savedProjectId ? savedProject?.title ?? 'Saved project' : sample?.name ?? (hasDraft ? 'Untitled project' : 'New project')}</div>
+            <div className="font-semibold [overflow-wrap:anywhere]">{projectTitle ?? (hasDraft ? 'Untitled project' : 'New project')}</div>
           </div>
         </div>
         <nav aria-label="Project workflow" className="workflow">
           <NavLink to="/" end className="nav-item"><Plus aria-hidden="true" />New project</NavLink>
-          {hasRequest && <NavLink to="/review" className="nav-item"><FolderOpen aria-hidden="true" />Request review</NavLink>}
+          {!inDemo && hasRequest && <NavLink to="/review" className="nav-item"><FolderOpen aria-hidden="true" />Request review</NavLink>}
           {user && <NavLink to="/projects" end className="nav-item"><FileText aria-hidden="true" />Saved projects</NavLink>}
+          {inDemo && demoStages.map(({ id, title }) => (
+            <Link key={id} to={demoLink(id)} aria-current={demoStage.id === id ? 'page' : undefined} className="nav-item">
+              <FileText aria-hidden="true" />{title}
+            </Link>
+          ))}
           {savedProjectId && projectStages.map(({ title, view, Icon }) => (
             <Link key={view} to={view === "specification" ? pathname : `${pathname}?view=${view}`}
               aria-current={stage === view ? 'page' : undefined} className="nav-item">
@@ -103,16 +118,22 @@ export function WorkspaceLayout() {
             </Link>
           </>)}
         </nav>
-        <p className="sidebar-note">Drafts reset when you refresh or close this tab.</p>
+        <p className="sidebar-note">{inDemo ? 'This walkthrough uses prepared sample results.' : 'Drafts reset when you refresh or close this tab.'}</p>
       </aside>
       <div className="min-w-0">
         <header className="topbar">
-          <div className="breadcrumb">
-            <span>Workspace</span><ChevronRight size={14} aria-hidden="true" />
-            <span aria-current="page">{pageTitle}</span>
-          </div>
+          {savedProjectId ? (
+            <div className="topbar-project">
+              <h1 className="topbar-title" id="project-title">{pageTitle}</h1>
+              {savedProject && (
+                <time className="topbar-date" dateTime={savedProject.created_at}>
+                  Saved {savedDateFormat.format(new Date(savedProject.created_at))}
+                </time>
+              )}
+            </div>
+          ) : <span className="topbar-title">{pageTitle}</span>}
           <div className="account-controls">
-            {(sample || !user) && <span className="mode">{sample ? 'Demo Data' : 'Local workspace'}</span>}
+            {(inDemo || sample || !user) && <span className="mode">{inDemo || sample ? 'Demo Data' : 'Local workspace'}</span>}
             {ready && (user ? (
               <Button variant="quiet" onClick={() => void leaveAccount()} disabled={leaving}>
                 {leaving ? 'Signing out…' : 'Sign out'}
@@ -121,7 +142,8 @@ export function WorkspaceLayout() {
           </div>
           {signOutError && <p className="field-error" role="alert">{signOutError}</p>}
         </header>
-        <main id="main-content" className="page" ref={mainRef} tabIndex={-1}><Outlet /></main>
+        <main id="main-content" className="page" ref={mainRef} tabIndex={-1}
+          aria-labelledby={savedProjectId ? 'project-title' : undefined}><Outlet /></main>
       </div>
     </div>
   );

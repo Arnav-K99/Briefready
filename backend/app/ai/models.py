@@ -75,9 +75,16 @@ class AffectedRequirement(Contract):
     title: Short
 
 
+class ClarificationFollowUp(Contract):
+    conflict_id: Short
+    reason: Note
+    question: Note
+
+
 class Conflict(ConflictCandidate):
     id: Short
     affected_requirements: list[AffectedRequirement] = Field(default_factory=list)
+    follow_up: ClarificationFollowUp | None = None
 
 
 class Resolution(Contract):
@@ -91,6 +98,7 @@ class Review(Contract):
     issues: Annotated[list[ReviewIssue], Field(max_length=32)]
     contradictions: Annotated[list[ConflictCandidate], Field(max_length=12)]
     resolutions: Annotated[list[Resolution], Field(max_length=24)] = Field(default_factory=list)
+    follow_ups: Annotated[list[ClarificationFollowUp], Field(max_length=24)] = Field(default_factory=list)
 
 
 class GapCandidate(Contract):
@@ -110,12 +118,30 @@ class GapCandidate(Contract):
         return self
 
 
+class GapFollowUp(Contract):
+    previous_question_id: Short
+    previous_statement: Note
+    answer: Quote
+
+
 class Gap(GapCandidate):
     id: Short
+    follow_up: GapFollowUp | None = None
+
+
+class AnsweredDecision(Contract):
+    question_id: Short
+    requirement_id: Short
+
+
+class SuggestedGap(GapCandidate):
+    previous_question_id: Short | None = None
+    remaining_detail: Short | None = None
 
 
 class GapAnalysis(Contract):
-    gaps: Annotated[list[GapCandidate], Field(max_length=20)]
+    answered: Annotated[list[AnsweredDecision], Field(max_length=40)] = Field(default_factory=list)
+    gaps: Annotated[list[SuggestedGap], Field(max_length=20)]
 
 
 class RecommendationCandidate(Contract):
@@ -128,7 +154,7 @@ class RecommendationCandidate(Contract):
 
 
 class RecommendationSet(Contract):
-    recommendations: Annotated[list[RecommendationCandidate], Field(max_length=18)]
+    recommendations: Annotated[list[RecommendationCandidate], Field(max_length=32)]
 
 
 class Recommendation(RecommendationCandidate):

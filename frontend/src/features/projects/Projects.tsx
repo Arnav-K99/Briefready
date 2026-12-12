@@ -72,10 +72,6 @@ export function SavedProject() {
   });
   return (
     <>
-      <section className="page-intro">
-        <h1 className="break-words">{project.data?.title ?? 'Saved project'}</h1>
-        {project.data && <p>Saved {dateFormat.format(new Date(project.data.created_at))}</p>}
-      </section>
       {validId && project.isPending && <p role="status">Loading project…</p>}
       {(!validId || project.isError) && (
         <p role="alert" className="surface p-5">{project.error?.message ?? 'This project could not be found.'}</p>

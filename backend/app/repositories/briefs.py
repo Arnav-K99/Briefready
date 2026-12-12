@@ -2,8 +2,8 @@ from datetime import datetime, timezone
 
 from google.cloud import firestore
 
-from app.ai.models import Analysis
 from app.brief.document import Node, generate_document
+from app.repositories.specifications import restore_review_links, snapshot, specification_analysis
 
 
 class BriefConflict(Exception):
@@ -74,6 +74,14 @@ class BriefStore:
             raise BriefConflict("Resolve any contradictions and complete analysis before updating the Brief.")
         return run
 
+    def specification(self, transaction, run_id, run):
+        draft = self.db.collection("specification_drafts").document(run_id).get(transaction=transaction).to_dict()
+        draft = restore_review_links(
+            run, snapshot(run, draft),
+            lambda parent_id: self.runs.document(parent_id).get(transaction=transaction).to_dict(),
+        )
+        return specification_analysis(run, draft)
+
     def generate(self, uid: str, project_id: str):
         @firestore.transactional
         def generate_current(transaction):
@@ -81,7 +89,7 @@ class BriefStore:
             run = self.clean_run(transaction, head, uid, project_id)
             if not brief or brief["run_id"] != head["run_id"]:
                 append_version(transaction, ref, brief, run_id=head["run_id"], title=project["title"],
-                               content=generate_document(Analysis.model_validate_json(run["result_json"])),
+                               content=generate_document(self.specification(transaction, head["run_id"], run)),
                                summary="Generated from confirmed analysis")
 
         generate_current(self.db.transaction())

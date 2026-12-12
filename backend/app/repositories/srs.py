@@ -2,7 +2,6 @@ from datetime import datetime, timezone
 
 from google.cloud import firestore
 
-from app.ai.models import Analysis
 from app.repositories.briefs import BriefConflict, BriefStore
 from app.srs.document import SRS, build_srs
 
@@ -27,7 +26,7 @@ class SRSStore:
             if not generate:
                 return None
             document = build_srs(
-                Analysis.model_validate_json(run["result_json"]), project_id=project_id, title=project["title"],
+                self.briefs.specification(transaction, head["run_id"], run), project_id=project_id, title=project["title"],
                 version=brief["version"], run_id=brief["run_id"], generated_at=datetime.now(timezone.utc),
             )
             transaction.create(ref, {"document_json": document.model_dump_json()})

@@ -3,6 +3,7 @@ from uuid import uuid4
 
 from fastapi.testclient import TestClient
 
+from app.ai.provider import ModelUnavailable
 from app.main import create_app
 from test_ai import REQUEST, ScriptedModel
 from test_emulator import authorization, register
@@ -67,6 +68,25 @@ def test_invalid_model_output_has_a_safe_terminal_error():
         assert result["stage"] == "extractor"
         assert result["result"] is None
         assert "invented quote" not in result["message"]
+
+
+def test_rate_limited_analysis_preserves_project_and_explains_recovery():
+    class RateLimitedModel:
+        async def complete(self, system, payload):
+            raise ModelUnavailable("private provider detail", reason="rate_limited")
+
+    with TestClient(create_app(RateLimitedModel())) as client:
+        owner = authorization(register())
+        project_id = post_project(client, owner)
+        run = client.post("/api/v1/analyze", headers=owner, json={
+            "project_id": project_id, "allow_external_processing": True,
+        }).json()
+        result = wait_for_run(client, owner, run["id"])
+        assert result["status"] == "model_unavailable"
+        assert result["stage"] == "extractor"
+        assert "rate-limiting" in result["message"]
+        assert "private provider detail" not in result["message"]
+        assert client.get(f"/api/v1/projects/{project_id}", headers=owner).status_code == 200
 
 
 def test_without_nvidia_credentials_projects_remain_available(monkeypatch):

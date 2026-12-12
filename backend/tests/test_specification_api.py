@@ -63,20 +63,32 @@ def test_specification_revisions_persistence_and_conflicting_responses(monkeypat
         assert vague["analysis"]["requirements"][0]["status"] == "unclear"
         assert rerun(vague)["status"] == "analysis_completed"
         vague_result = get()
-        assert vague_result["questions"][0]["current"] is True
+        current_questions = [item for item in vague_result["questions"] if item["current"]]
+        assert len(current_questions) == 1
+        followup = current_questions[0]
+        assert followup["question"]["id"] != qid
+        assert followup["question"]["status"] == "unclear"
+        assert followup["question"]["follow_up"]["answer"]["quote"] == "We still need to decide."
         assert vague_result["completed"][deliverable] is True
         assert vague_result["reviews"][tip]["state"] == "modified"
         assert edit(vague, "client-responses", {"responses": [{"question_id": qid, "answer": "Stale"}]}).status_code == 409
 
-        confirmed = rerun(answer(ANSWER, vague_result))
+        followup_id = followup["question"]["id"]
+        resolved_answer = edit(vague_result, "client-responses", {
+            "responses": [{"question_id": followup_id, "answer": ANSWER}],
+        })
+        assert resolved_answer.status_code == 200
+        confirmed = rerun(resolved_answer.json())
         assert confirmed["status"] == "analysis_completed"
         assert any(item["evidence"]["quote"] == ANSWER and item["status"] == "confirmed"
                    for item in confirmed["result"]["requirements"])
         archived = get()
-        assert archived["questions"][0]["current"] is False
-        assert archived["questions"][0]["answer"] == ANSWER
+        assert all(not item["current"] for item in archived["questions"])
+        assert any(item["answer"] == ANSWER for item in archived["questions"])
 
-        removed = answer(None, archived)
+        removed = edit(archived, "client-responses", {
+            "responses": [{"question_id": key, "answer": None} for key in (qid, followup_id)],
+        }).json()
         assert removed["questions"] == []
         assert rerun(removed)["status"] == "analysis_completed"
         assert get()["questions"][0]["answer"] is None

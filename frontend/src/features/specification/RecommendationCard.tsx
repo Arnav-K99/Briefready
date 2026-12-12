@@ -2,15 +2,16 @@ import { useId, useState } from 'react';
 import type { Recommendation, Review } from '../../api/specification';
 import { Button } from '../../components/Button';
 
-export function RecommendationCard({ item, review, busy, onReview, onCopy }: {
-  item: Recommendation; review?: Review; busy: boolean; onReview: (review: Review) => void; onCopy: () => void;
+export function RecommendationCard({ item, review, busy, onReview, onUseAsResponse, onCopy }: {
+  item: Recommendation; review?: Review; busy: boolean; onReview: (review: Review) => void;
+  onUseAsResponse?: (answer: string) => void; onCopy: () => void;
 }) {
   const id = useId();
   const [editing, setEditing] = useState(false);
   const [note, setNote] = useState(review?.modification ?? '');
   return (
     <section className="spec-recommendation" aria-labelledby={id}>
-      <p className="spec-recommendation-label">BriefReady recommendation <span>{review?.state ?? 'proposed'}</span></p>
+      <p className="spec-recommendation-label">BriefReady recommendation <span>{review?.state === 'considered' ? 'Accepted' : review?.state ?? 'proposed'}</span></p>
       <h5 id={id}>{item.title}</h5>
       <p>{item.explanation}</p>
       <dl>
@@ -33,10 +34,18 @@ export function RecommendationCard({ item, review, busy, onReview, onCopy }: {
         </form>
       ) : (
         <div className="spec-actions">
-          <Button variant="quiet" disabled={busy} onClick={() => onReview({ state: 'considered', modification: null })}>Consider</Button>
+          {review?.state !== 'considered' && (
+            <Button variant="quiet" disabled={busy} onClick={() => onReview({ state: 'considered', modification: null })}>Accept recommendation</Button>
+          )}
           <Button variant="quiet" disabled={busy} onClick={() => setEditing(true)}>Modify</Button>
           <Button variant="quiet" disabled={busy} onClick={() => onReview({ state: 'rejected', modification: null })}>Reject</Button>
           <Button variant="quiet" onClick={onCopy}>Copy recommendation</Button>
+          {onUseAsResponse && review?.state === 'modified' && (
+            <Button variant="secondary" disabled={busy}
+              onClick={() => onUseAsResponse(review.modification ?? item.explanation)}>
+              Save as client-approved answer
+            </Button>
+          )}
         </div>
       )}
     </section>

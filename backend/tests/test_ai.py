@@ -123,6 +123,60 @@ def test_invalid_agent_output_is_retried_once_and_rejected(fault, stage):
     assert model.calls.count(stage) == 2
 
 
+def test_fenced_json_and_schema_feedback_allow_analysis_to_continue():
+    class RepairableModel(ScriptedModel):
+        async def complete(self, system, payload):
+            raw = await super().complete(system, payload)
+            if "BriefReady's Extractor" in system:
+                feedback = json.loads(payload).get("validation_feedback")
+                if feedback is None:
+                    return json.dumps({"requirements": [{"title": "private source"}]})
+                assert "requirements.0.description (missing)" in feedback
+                assert "private source" not in feedback
+            return "`" * 3 + "json\n" + raw + "\n" + "`" * 3
+
+    result, stages = invoke(RepairableModel())
+    assert result.requirements
+    assert stages == ["extractor", "skeptic", "gap_finder", "recommendation"]
+
+
+def test_extractor_restores_unique_verbatim_evidence():
+    from app.ai.models import Quote
+    from app.ai.validation import restore_exact_quote
+
+    source = Source(id="request", text="Use the client’s\n  storefront.")
+    quote = Quote(source_id=source.id, quote="Use the client's storefront.")
+    restore_exact_quote(quote, [source])
+    assert quote.quote == source.text
+
+    repeated = Source(id="request", text=f"{source.text} {source.text}")
+    with pytest.raises(InvalidAgentOutput):
+        restore_exact_quote(Quote(source_id=source.id, quote="Use the client's storefront."), [repeated])
+    with pytest.raises(InvalidAgentOutput):
+        restore_exact_quote(Quote(source_id=source.id, quote="Invented storefront."), [source])
+
+
+def test_unverified_optional_gap_does_not_block_the_specification():
+    class UnsupportedGapModel(ScriptedModel):
+        async def complete(self, system, payload):
+            raw = await super().complete(system, payload)
+            if "BriefReady's Gap Finder" not in system:
+                return raw
+            data = json.loads(raw)
+            missing = data["gaps"][0]
+            data["gaps"].append({
+                **missing, "decision": "Delivery date", "status": "unclear",
+                "evidence": {"source_id": "request", "quote": "An invented delivery date"},
+            })
+            return json.dumps(data)
+
+    result, stages = invoke(UnsupportedGapModel())
+    assert stages == ["extractor", "skeptic", "gap_finder", "recommendation"]
+    assert result.requirements
+    assert [gap.decision for gap in result.gaps] == ["Acceptance criteria"]
+    assert all(anchor.quote in REQUEST for anchor in result.evidence_locations)
+
+
 def test_valid_correction_can_continue():
     model = ScriptedModel(fault="repair")
     result, stages = invoke(model)
@@ -145,14 +199,14 @@ def test_deterministic_checker_detects_exact_same_source_deadline_conflict():
     assert all(source[item.start:item.end] == item.quote for item in result.evidence_locations)
 
 
-@pytest.mark.parametrize(("statuses", "retry_after", "delays"), [
-    ((503, 200), None, [0.35]),
-    ((429, 200), None, [30.0]),
-    ((429, 429), "5", [5.0]),
-    ((429,), "120", []),
-    ((401,), None, []),
+@pytest.mark.parametrize(("statuses", "retry_after", "delays", "reason"), [
+    ((503, 200), None, [0.35], None),
+    ((429, 200), None, [30.0], None),
+    ((429, 429), "5", [5.0], "rate_limited"),
+    ((429,), "120", [], "rate_limited"),
+    ((401,), None, [], "configuration"),
 ])
-def test_nvidia_sdk_sends_request_and_bounds_retries(statuses, retry_after, delays, monkeypatch):
+def test_nvidia_sdk_sends_request_and_bounds_retries(statuses, retry_after, delays, reason, monkeypatch):
     paths = []
     slept = []
 
@@ -183,9 +237,228 @@ def test_nvidia_sdk_sends_request_and_bounds_retries(statuses, retry_after, dela
             if statuses[-1] == 200:
                 assert await provider.complete("System", "{}") == "{}"
             else:
-                with pytest.raises(ModelUnavailable, match="inference is unavailable"):
+                with pytest.raises(ModelUnavailable, match="inference is unavailable") as failure:
                     await provider.complete("System", "{}")
+                assert failure.value.reason == reason
+                assert failure.value.retry_after == (float(retry_after) if reason == "rate_limited" and retry_after else None)
 
     asyncio.run(call())
     assert paths == ["/v1/chat/completions"] * len(statuses)
     assert slept == delays
+
+
+def test_groq_waits_for_fractional_rate_limit_reset(monkeypatch):
+    from app.ai.provider import Groq, GroqConfig
+
+    delays = []
+    attempts = iter((429, 429, 200))
+
+    async def sleep(delay):
+        delays.append(delay)
+
+    def respond(_request):
+        code = next(attempts)
+        if code == 429:
+            return httpx.Response(code, headers={"Retry-After": "2.5"}, json={})
+        return httpx.Response(200, json={
+            "choices": [{"message": {"content": "{}"}, "finish_reason": "stop"}],
+        })
+
+    async def call():
+        config = GroqConfig(api_key="test-only")
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+            sdk = AsyncOpenAI(api_key=config.api_key, base_url=config.base_url, http_client=client, max_retries=0)
+            assert await Groq(config, sdk).complete("System", "{}") == "{}"
+
+    monkeypatch.setattr("app.ai.provider.asyncio.sleep", sleep)
+    asyncio.run(call())
+    assert delays == [2.5, 2.5]
+
+
+def test_groq_retries_rejected_structured_generation_with_json_mode():
+    from app.ai.models import Extraction
+    from app.ai.provider import Groq, GroqConfig
+
+    formats = []
+
+    def respond(request):
+        body = json.loads(request.content)
+        formats.append(body["response_format"]["type"])
+        if len(formats) == 1:
+            return httpx.Response(400, json={"error": {"code": "json_validate_failed"}})
+        assert "requirements" in body["messages"][0]["content"]
+        return httpx.Response(200, json={
+            "choices": [{"message": {"content": '{"requirements":[]}'}, "finish_reason": "stop"}],
+        })
+
+    async def call():
+        config = GroqConfig(api_key="test-only")
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+            sdk = AsyncOpenAI(api_key=config.api_key, base_url=config.base_url, http_client=client, max_retries=0)
+            raw = await Groq(config, sdk).complete_structured("System", "{}", Extraction.model_json_schema())
+            assert Extraction.model_validate_json(raw).requirements == []
+
+    asyncio.run(call())
+    assert formats == ["json_schema", "json_object"]
+
+
+@pytest.mark.parametrize(("confirm_answer", "answer_text", "closes", "followup"), [
+    (True, "Conform to WCAG AA.", True, False),
+    (True, "Conform to WCAG AA.", True, True),
+    (False, "We still need to decide.", False, False),
+    (False, "free to developer choice", True, False),
+])
+def test_reanalysis_closes_only_a_decision_supported_by_the_saved_answer(confirm_answer, answer_text, closes, followup):
+    from app.ai.models import Gap
+    from app.ai.validation import stable_id
+
+    old = Gap(
+        id=stable_id("GAP", "acceptance", "acceptance criteria"), decision="Acceptance criteria",
+        kind="acceptance", status="missing", related_requirement_ids=[], question="What criteria define an accessible listing?",
+        priority="high", reason="The client did not define it yet.", evidence=None,
+    )
+    answer = Source(id="response-a", text=answer_text, question=old.question)
+
+    class AnswerModel(ScriptedModel):
+        async def complete(self, system, payload):
+            data = json.loads(payload)
+            result = json.loads(await super().complete(system, payload))
+            if "BriefReady's Extractor" in system:
+                result["requirements"].append({
+                    **result["requirements"][0], "title": "WCAG AA conformance", "kind": "acceptance",
+                    "description": answer.text, "status": "confirmed" if confirm_answer else "unclear",
+                    "evidence": {"source_id": answer.id, "quote": answer.text},
+                })
+            if "BriefReady's Skeptic" in system and followup:
+                result["issues"].append({
+                    "requirement_id": data["requirements"][1]["id"], "issue_type": "incomplete",
+                    "explanation": "The answer specifies WCAG AA but omits the conformance report format.",
+                })
+            if "BriefReady's Gap Finder" in system:
+                assert data["prior_questions_with_answers"][0]["answer_source_id"] == answer.id
+                result["answered"] = [] if followup else [
+                    {"question_id": old.id, "requirement_id": data["requirements"][1]["id"]},
+                ]
+                result["gaps"].append({
+                    **result["gaps"][0], "decision": "Website compliance target",
+                    "question": "What accessibility standard applies on launch?", "previous_question_id": old.id,
+                })
+                if followup:
+                    result["gaps"].append({
+                        **result["gaps"][0], "decision": "Required conformance report format",
+                        "question": "Which format must the conformance report use?", "previous_question_id": old.id,
+                        "remaining_detail": "Required conformance report format",
+                    })
+            return json.dumps(result)
+
+    async def progress(_stage):
+        pass
+
+    result = asyncio.run(analyze(
+        AnswerModel(), [Source(id="request", text=REQUEST), answer], progress,
+        answered_questions={answer.id: old},
+    ))
+    if followup:
+        assert len(result.gaps) == 1
+        assert result.gaps[0].id != old.id
+        assert result.gaps[0].decision == "Required conformance report format"
+    elif closes:
+        assert not result.gaps
+    else:
+        assert len(result.gaps) == 1
+        assert result.gaps[0].id != old.id
+        assert result.gaps[0].status == "unclear"
+        assert result.gaps[0].follow_up.previous_statement == old.question
+        assert result.gaps[0].follow_up.answer.quote == answer_text
+    assert any(item.status == "confirmed" and item.evidence.source_id == answer.id
+               for item in result.requirements) is closes
+
+
+def test_groq_falls_back_to_nvidia_without_restarting_the_graph():
+    from app.ai.provider import GroqFallback
+
+    model = ScriptedModel()
+
+    class Primary:
+        failed = False
+
+        async def complete_structured(self, system, payload, schema):
+            assert not self.failed
+            if "BriefReady's Skeptic" in system:
+                self.failed = True
+                raise ModelUnavailable(reason="rate_limited", retry_after=600)
+            return await model.complete(system, payload)
+
+    class Fallback:
+        async def complete(self, system, payload):
+            assert "properties" in system
+            return await model.complete(system, payload)
+
+    result, progress = invoke(GroqFallback(Primary(), Fallback()))
+    assert result.requirements
+    assert model.calls == progress == ["extractor", "skeptic", "gap_finder", "recommendation"]
+
+
+def test_reanalysis_discovers_new_questions_only_from_new_client_evidence():
+    prior, _ = invoke(ScriptedModel())
+    open_question = prior.gaps[0]
+    update = Source(id="update-1", text="The listing needs a link to our private supplier portal.")
+
+    class ExpandingModel(ScriptedModel):
+        async def complete(self, system, payload):
+            raw = await super().complete(system, payload)
+            if "BriefReady's Extractor" in system:
+                output = json.loads(raw)
+                output["requirements"].append(output["requirements"][0] | {
+                    "title": "Vendor directory analytics", "kind": "functional", "status": "unclear",
+                    "evidence": {"source_id": "request", "quote": "Build a vendor directory"},
+                })
+                return json.dumps(output)
+            if "BriefReady's Gap Finder" not in system:
+                return raw
+            output = json.loads(raw)
+            original = output["gaps"][0]
+            original.update(decision="Accessibility target", previous_question_id=open_question.id)
+            output["gaps"].extend([
+                original | {"decision": "Unrelated optional ideas", "question": "Add analytics?",
+                            "previous_question_id": None, "related_requirement_ids": []},
+                original | {"decision": "Supplier portal URL", "question": "What is the supplier portal URL?",
+                            "previous_question_id": None, "related_requirement_ids": [], "status": "unclear",
+                            "evidence": {"source_id": update.id, "quote": "private supplier portal"}},
+            ])
+            return json.dumps(output)
+
+    async def progress(_stage):
+        pass
+
+    sources = [Source(id="request", text=REQUEST), update]
+    unchanged = asyncio.run(analyze(ExpandingModel(), sources, progress, previous=prior))
+    assert [gap.id for gap in unchanged.gaps] == [open_question.id]
+    assert "Vendor directory analytics" not in {item.title for item in unchanged.requirements}
+
+    revised = asyncio.run(analyze(ExpandingModel(), sources, progress, previous=prior, new_source_ids={update.id}))
+    assert {gap.decision for gap in revised.gaps} == {"Accessibility target", "Supplier portal URL"}
+
+
+def test_accepted_recommendation_is_preserved_when_analysis_renames_the_requirement():
+    from app.repositories.specifications import accepted_recommendations, reviewed_analysis
+
+    original, _ = invoke(ScriptedModel())
+    tip = original.recommendations[0]
+    reviews = {tip.id: {"state": "considered", "modification": None}}
+    reviews[tip.id]["accepted"] = accepted_recommendations(original, reviews)[tip.id]
+
+    renamed = original.requirements[0].model_copy(update={"id": "RQ-renamed", "title": "Accessible listing"})
+    new_run = original.model_copy(update={
+        "requirements": [renamed],
+        "recommendations": [],
+        "gaps": [gap.model_copy(update={"related_requirement_ids": [renamed.id]}) for gap in original.gaps],
+    })
+    accepted = reviewed_analysis(new_run, reviews)
+    assert accepted.requirements[0].status == "confirmed"
+    assert tip.explanation in accepted.requirements[0].description
+    assert accepted.recommendations[0].id == tip.id
+    assert accepted.recommendations[0].requirement_id == renamed.id
+    assert not accepted.gaps
+    reopened = reviewed_analysis(new_run, {tip.id: {"state": "rejected", "modification": None}})
+    assert reopened.requirements[0].status == "unclear" and reopened.gaps

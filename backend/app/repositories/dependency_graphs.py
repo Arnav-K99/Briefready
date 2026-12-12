@@ -2,7 +2,6 @@ from datetime import datetime, timezone
 
 from google.cloud import firestore
 
-from app.ai.models import Analysis
 from app.dependencies.graph import DependencyGraph, build_graph
 from app.repositories.briefs import BriefConflict, BriefStore
 
@@ -30,7 +29,7 @@ class DependencyGraphStore:
                 return None
 
             graph = build_graph(
-                Analysis.model_validate_json(run["result_json"]), project_id=project_id, title=project["title"],
+                self.briefs.specification(transaction, head["run_id"], run), project_id=project_id, title=project["title"],
                 version=brief["version"], run_id=brief["run_id"], generated_at=datetime.now(timezone.utc),
             )
             transaction.set(ref, {"graph_json": graph.model_dump_json()})

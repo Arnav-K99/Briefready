@@ -1,3 +1,4 @@
+import { FirebaseError } from 'firebase/app';
 import type { User } from 'firebase/auth';
 import type { SourceDocument } from '../features/intake/draft';
 
@@ -29,7 +30,20 @@ const baseUrl = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
 
 export async function api<T>(user: User, path: string, options: RequestInit = {}): Promise<T> {
   if (!baseUrl) throw new ApiError(503, 'The saved projects service is not configured.');
-  const token = await user.getIdToken();
+  let token: string;
+  try {
+    token = await user.getIdToken();
+  } catch (error) {
+    if (error instanceof FirebaseError && [
+      'auth/invalid-refresh-token', 'auth/user-token-expired', 'auth/user-disabled', 'auth/user-not-found',
+    ].includes(error.code)) {
+      throw new ApiError(401, 'Your sign-in session expired. Copy any unsaved work, then sign out and sign in again.');
+    }
+    if (error instanceof FirebaseError && error.code === 'auth/network-request-failed') {
+      throw new ApiError(503, 'Could not reach the sign-in service. Your draft is still in this tab.');
+    }
+    throw error;
+  }
   let response: Response;
   try {
     response = await fetch(`${baseUrl}/api/v1${path}`, {

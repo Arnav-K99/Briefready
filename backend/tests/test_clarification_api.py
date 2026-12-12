@@ -51,7 +51,13 @@ def test_owner_clarification_history_stale_run_replay_and_resolution(monkeypatch
         assert client.post(endpoint, json={**payload, "answer": DECISION}, headers=headers).status_code == 409
         assert client.post(endpoint, json=payload, headers=owner).status_code == 409
 
-        decisive = client.post(endpoint, json={**payload, "run_id": active["id"], "answer": DECISION}, headers=owner)
+        recheck = client.post(f"/api/v1/analysis-runs/{active['id']}/retry", headers=owner,
+                              json={"allow_external_processing": True})
+        assert recheck.status_code == 202, recheck.text
+        rechecked = wait_for_run(client, owner, recheck.json()["id"])
+        assert rechecked["clarification_count"] == 1
+        assert rechecked["status"] == "contradiction_detected"
+        decisive = client.post(endpoint, json={**payload, "run_id": rechecked["id"], "answer": DECISION}, headers=owner)
         assert decisive.status_code == 202, decisive.text
         finished = wait_for_run(client, owner, decisive.json()["id"])
         assert finished["status"] == "analysis_completed"
@@ -61,3 +67,34 @@ def test_owner_clarification_history_stale_run_replay_and_resolution(monkeypatch
         assert client.get(f"/api/v1/analysis-runs/latest/{project_id}", headers=owner).json() == finished
         assert client.get(f"/api/v1/analysis-runs/latest/{project_id}", headers=other).status_code == 404
         assert client.get(f"/api/v1/projects/{project_id}", headers=owner).json()["request"] == ORIGINAL
+
+
+def test_batch_recheck_saves_two_answers_in_one_run(monkeypatch):
+    monkeypatch.setattr("app.repositories.analysis_runs.MIN_INTERVAL", timedelta(0))
+    request = ORIGINAL + "\nLaunch deadline is 2027-05-01.\nLaunch deadline is 2027-06-01."
+    with TestClient(create_app(ClarificationModel())) as client:
+        owner = authorization(register())
+        project_id = post_project(client, owner, request)
+        common = {"project_id": project_id, "allow_external_processing": True}
+        initial = client.post("/api/v1/analyze", headers=owner, json=common).json()
+        blocked = wait_for_run(client, owner, initial["id"])
+        conflicts = blocked["result"]["contradictions"]
+        assert len(conflicts) == 2
+        answers = {item["id"]: f"We’re not sure yet about {item['category']}." for item in conflicts}
+        batch = [{"conflict_id": key, "answer": answer} for key, answer in answers.items()]
+        payload = {**common, "run_id": initial["id"], "clarifications": batch}
+        endpoint = "/api/v1/contradictions/recheck"
+        invalid = client.post(endpoint, headers=owner, json={
+            **payload, "clarifications": [batch[0], {**batch[1], "conflict_id": "CON-" + "0" * 16}],
+        })
+        assert invalid.status_code == 409
+        headers = {**owner, "Idempotency-Key": uuid4().hex}
+        submitted = client.post(endpoint, headers=headers, json=payload)
+        assert submitted.status_code == 202, submitted.text
+        run_id = submitted.json()["id"]
+        assert client.post(endpoint, headers=headers, json=payload).json()["id"] == run_id
+        result = wait_for_run(client, owner, run_id)
+        assert result["parent_run_id"] == initial["id"]
+        assert result["clarification_count"] == 2
+        assert result["saved_clarifications"] == answers
+        assert client.get(f"/api/v1/analysis-runs/latest/{project_id}", headers=owner).json() == result

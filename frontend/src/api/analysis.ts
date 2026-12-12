@@ -18,6 +18,7 @@ export interface Contradiction {
   affected_requirements: { id: string; title: string }[];
   explanation: string;
   question: string;
+  follow_up?: { reason: string; question: string } | null;
 }
 
 export interface AnalysisRun {
@@ -25,6 +26,7 @@ export interface AnalysisRun {
   project_id: string;
   parent_run_id: string | null;
   clarification_count: number;
+  saved_clarifications?: Record<string, string>;
   status: 'queued' | 'analysis_running' | 'contradiction_detected' | 'analysis_completed'
     | 'invalid_agent_output' | 'model_unavailable' | 'analysis_failed';
   stage: Stage | null;
@@ -32,9 +34,11 @@ export interface AnalysisRun {
   message: string | null;
 }
 
+export type ClarificationAnswer = { conflict_id: string; answer: string };
+
 export type AnalysisAction =
   | { kind: 'start' }
-  | { kind: 'clarify'; runId: string; conflictId: string; answer: string }
+  | { kind: 'clarify'; runId: string; clarifications: ClarificationAnswer[] }
   | { kind: 'retry'; runId: string };
 
 export function running(run: AnalysisRun | null | undefined) {
@@ -50,8 +54,8 @@ export const analysisApi = {
     let path = '/analyze';
     let body: object = { ...consent, project_id: projectId };
     if (action.kind === 'clarify') {
-      path = '/contradictions/resolve';
-      body = { ...body, run_id: action.runId, conflict_id: action.conflictId, answer: action.answer };
+      path = '/contradictions/recheck';
+      body = { ...body, run_id: action.runId, clarifications: action.clarifications };
     } else if (action.kind === 'retry') {
       path = `/analysis-runs/${encodeURIComponent(action.runId)}/retry`;
       body = consent;
@@ -63,3 +67,8 @@ export const analysisApi = {
     });
   },
 };
+
+const groqFallback = import.meta.env.VITE_GROQ_FALLBACK;
+export const analysisProviderName = import.meta.env.VITE_ANALYSIS_PROVIDER === 'groq'
+  ? groqFallback === 'none' ? 'Groq' : `Groq or its ${groqFallback === 'nvidia' ? 'NVIDIA' : 'Gemini'} fallback`
+  : 'NVIDIA';

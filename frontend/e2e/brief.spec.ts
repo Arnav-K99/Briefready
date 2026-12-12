@@ -83,8 +83,12 @@ for (const width of [390, 1440]) {
     await expect(doc.getByText(/Manual briefing note/)).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Return for clarification' }).click();
-    await expect(doc.getByText('Project Brief · Version 3 · Returned for clarification')).toBeVisible();
+    await expect(doc.getByText('Project Brief · Version 3 · Draft')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Approve project brief' })).toBeDisabled();
+    await page.getByRole('button', { name: 'Cancel update' }).click();
+    await expect(page.getByRole('button', { name: 'Approve project brief' })).toBeEnabled();
+    await expect(page.getByRole('heading', { name: 'Client updates' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Return for clarification' }).click();
     await page.getByRole('textbox', { name: 'New information from the client' }).fill('The launch deadline is 2027-05-01.');
     await page.getByRole('checkbox', { name: /Send the request and client update/ }).check();
     await page.getByRole('button', { name: 'Submit client update' }).click();

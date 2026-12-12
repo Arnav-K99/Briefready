@@ -1,3 +1,4 @@
+import { analysisProviderName } from '../../api/analysis';
 import { useEffect, useState } from 'react';
 import { Link, useBlocker, useLocation } from 'react-router-dom';
 import type { Change, QuestionEntry } from '../../api/specification';
@@ -7,8 +8,7 @@ import { formatQuestion } from './copy';
 import { Label } from './SpecificationPanel';
 
 export function ClientQuestions({ entries, copy }: { entries: QuestionEntry[]; copy: Copy }) {
-  const active = entries.filter((entry) => entry.current);
-  const archived = entries.filter((entry) => !entry.current);
+  const active = entries.filter((entry) => entry.current && !entry.answer?.trim());
   return (
     <>
       <div className="spec-heading">
@@ -17,12 +17,12 @@ export function ClientQuestions({ entries, copy }: { entries: QuestionEntry[]; c
       </div>
       {active.length === 0 && <p className="surface spec-panel">There are no open questions in this analysis.</p>}
       <div className="client-list">
-        {[...active, ...archived].map((entry) => {
-          const { question, current, answer } = entry;
+        {active.map((entry) => {
+          const { question } = entry;
           return <article className="surface question-card" key={question.id}>
             <div className="question-meta">
               <code>{question.id}</code><Label value={question.priority} dimension="priority" />
-              <span>{current ? answer ? 'Answer saved' : 'Awaiting answer' : 'Previous question'}</span>
+              <span>Awaiting answer</span>
             </div>
             <h3>{question.question}</h3>
             <p>{question.reason}</p>
@@ -30,7 +30,7 @@ export function ClientQuestions({ entries, copy }: { entries: QuestionEntry[]; c
               ? `Related requirements: ${question.related_requirement_ids.join(', ')}` : 'Project decision'}</p>
             <div className="spec-actions">
               <Button variant="quiet" onClick={() => copy(question.question, 'Question')}>Copy question</Button>
-              <Link className="button button--quiet" to={`?view=responses#${question.id}`}>{answer ? 'Edit response' : 'Record response'}</Link>
+              <Link className="button button--quiet" to={`?view=responses#${question.id}`}>Record response</Link>
             </div>
           </article>;
         })}
@@ -46,7 +46,10 @@ export function ClientResponses({ entries, busy, canRerunWithoutAnswers, onSave,
   onSave: (edits: Edits) => Promise<void>; onRerun: (edits: Edits) => Promise<void>;
 }) {
   const [edits, setEdits] = useState<Record<string, string>>({});
-  const changed = entries.flatMap(({ question, answer }) => {
+  const active = entries.filter((entry) => entry.current);
+  const unanswered = active.filter(({ answer }) => !answer?.trim());
+  const hasSavedAnswers = active.some(({ answer }) => Boolean(answer?.trim()));
+  const changed = unanswered.flatMap(({ question, answer }) => {
     const edited = edits[question.id];
     if (edited === undefined || edited === (answer ?? '')) return [];
     return [{ question_id: question.id, answer: edited.trim() ? edited : null }];
@@ -72,39 +75,49 @@ export function ClientResponses({ entries, busy, canRerunWithoutAnswers, onSave,
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
 
-  const hasResponses = entries.some((entry) => entry.answer);
-  const canReanalyze = canRerunWithoutAnswers || hasResponses || changed.some((item) => item.answer !== null);
+  const hasResponses = hasSavedAnswers || unanswered.some(({ question }) => edits[question.id]?.trim());
+  const canReanalyze = canRerunWithoutAnswers || hasResponses;
   return (
     <>
       <div className="spec-heading"><div><h2>Client responses</h2><p>Record what the client said, then re-analyse to check which decisions their answers establish.</p></div></div>
-      {entries.length === 0 && <p className="surface spec-panel">There are no questions to answer.</p>}
+      {unanswered.length === 0 && <p className="surface spec-panel">
+        {hasSavedAnswers ? 'All current questions have saved answers.' : 'There are no open questions in this analysis.'}
+      </p>}
       <div className="client-list">
-        {entries.map(({ question, answer, current }) => (
+        {unanswered.map(({ question }) => (
           <section className="surface question-card" key={question.id} id={question.id}>
-            <div className="question-meta"><code>{question.id}</code><Label value={question.priority} dimension="priority" /><span>{current ? answer ? 'Answer saved' : 'Awaiting answer' : 'Previous question'}</span></div>
+            <div className="question-meta"><code>{question.id}</code><Label value={question.priority} dimension="priority" /><span>Awaiting answer</span></div>
             <h3><label htmlFor={`answer-${question.id}`}>{question.question}</label></h3>
+            {question.follow_up && <>
+              <div className="conflict-evidence">
+                <figure><figcaption>First statement</figcaption><blockquote>{question.follow_up.previous_statement}</blockquote></figure>
+                <figure><figcaption>Second statement</figcaption><blockquote>{question.follow_up.answer.quote}</blockquote>
+                  <cite>Client response</cite></figure>
+              </div>
+              <p>{question.reason}</p>
+            </>}
             <textarea id={`answer-${question.id}`} name={`answer-${question.id}`} autoComplete="off" maxLength={4000}
-              value={edits[question.id] ?? answer ?? ''} onChange={(event) => setEdits({ ...edits, [question.id]: event.target.value })}
+              value={edits[question.id] ?? ''} onChange={(event) => setEdits({ ...edits, [question.id]: event.target.value })}
               disabled={busy} rows={3} placeholder="Enter the client’s answer…" />
-            {(edits[question.id] ?? answer) && <Button variant="quiet" disabled={busy}
+            {edits[question.id] && <Button variant="quiet" disabled={busy}
               onClick={() => setEdits({ ...edits, [question.id]: '' })}>Remove response</Button>}
           </section>
         ))}
       </div>
-      {(entries.length > 0 || canReanalyze) && (
+      {active.length > 0 && (
         <div className="surface spec-panel response-actions">
           <Button disabled={busy || !dirty} onClick={() => {
             void onSave(changed).then(() => setEdits({})).catch(() => {});
           }}>{busy ? 'Saving…' : 'Save responses'}</Button>
+          {!canReanalyze && <p>Enter a client response to enable re-analysis.</p>}
           <form onSubmit={(event) => {
             event.preventDefault();
             void onRerun(changed).then(() => setEdits({})).catch(() => {});
           }}>
-            <label className="analysis-consent">
-              <input type="checkbox" name="allowExternalProcessing" required disabled={busy || !canReanalyze} />
-              <span>Send the request and saved client responses to NVIDIA for re-analysis.</span>
-            </label>
-            <Button type="submit" variant="primary" disabled={busy || !canReanalyze}>{busy ? 'Submitting…' : 'Re-analyse responses'}</Button>
+            <p id="response-processing-note">Re-analysis sends the request and saved client responses to {analysisProviderName}.</p>
+            <Button type="submit" variant="primary" aria-describedby="response-processing-note" disabled={busy || !canReanalyze}>
+              {busy ? 'Submitting…' : 'Re-analyse responses'}
+            </Button>
           </form>
         </div>
       )}

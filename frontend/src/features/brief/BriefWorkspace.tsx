@@ -1,3 +1,4 @@
+import { analysisProviderName } from '../../api/analysis';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { User } from 'firebase/auth';
 import { Copy, PencilLine, Printer } from 'lucide-react';
@@ -35,7 +36,6 @@ export default function BriefWorkspace({ project, user, run }: { project: Projec
       queryClient.setQueryData(key, saved);
       if (action.kind === 'edit') setEditing(false);
       if (action.kind === 'restore') setHistoryOpen(false);
-      if (action.kind === 'return') setRefining(true);
     },
   });
   const refine = useMutation({
@@ -52,6 +52,8 @@ export default function BriefWorkspace({ project, user, run }: { project: Projec
       await queryClient.cancelQueries({ queryKey: runKey, exact: true });
       if (firebaseAuth?.currentUser?.uid !== user.uid) return;
       queryClient.setQueryData(runKey, queued);
+      setRefining(false);
+      setUpdate('');
       setSearch({});
     },
   });
@@ -125,13 +127,12 @@ export default function BriefWorkspace({ project, user, run }: { project: Projec
           </div> : <div className="brief-approval-actions">
             {current.status !== 'approved' && <Button variant="primary" disabled={busy || editing || refining || current.status === 'returned'}
               onClick={() => change.mutate({ kind: 'approve', version: current.version })}>Approve project brief</Button>}
-            {current.status !== 'returned' && <Button disabled={busy || editing || refining}
-              onClick={() => change.mutate({ kind: 'return', version: current.version })}>Return for clarification</Button>}
+            {!refining && <Button disabled={busy || editing}
+              onClick={() => { refine.reset(); setRefining(true); }}>
+              {current.status === 'returned' ? 'Provide clarification' : 'Return for clarification'}
+            </Button>}
           </div>}
-        </section>
-        {ready && <section className="surface spec-panel">
-          <h3>Client updates</h3>
-          {refining ? (
+          {currentRun && refining && (
             <form className="brief-refine" onSubmit={(event) => {
               event.preventDefault();
               if (update.trim()) refine.mutate(update);
@@ -140,13 +141,13 @@ export default function BriefWorkspace({ project, user, run }: { project: Projec
               <textarea id="brief-client-update" name="clientUpdate" autoComplete="off" required maxLength={8000}
                 value={update} onChange={(event) => setUpdate(event.target.value)} disabled={busy} />
               <label className="analysis-consent"><input type="checkbox" name="allowExternalProcessing" required />
-                <span>Send the request and client update to NVIDIA for re-analysis.</span></label>
+                <span>Send the request and client update to {analysisProviderName} for re-analysis.</span></label>
               {refine.isError && <p className="field-error" role="alert">{refine.error.message}</p>}
               <div className="spec-actions"><Button type="submit" variant="primary" disabled={busy}>{busy ? 'Submitting…' : 'Submit client update'}</Button>
-                <Button disabled={busy} onClick={() => { setRefining(false); setUpdate(''); }}>Cancel update</Button></div>
+                <Button disabled={busy} onClick={() => { refine.reset(); setRefining(false); setUpdate(''); }}>Cancel update</Button></div>
             </form>
-          ) : <Button className="mt-3" disabled={busy || editing} onClick={() => setRefining(true)}>Re-analyse with client updates</Button>}
-        </section>}
+          )}
+        </section>
       </aside>
       {historyOpen && <BriefHistory brief={current} user={user} onClose={() => setHistoryOpen(false)}
         onRestore={(version) => change.mutate({ kind: 'restore', version: current.version, restore: version })}

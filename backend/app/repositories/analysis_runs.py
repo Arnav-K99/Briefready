@@ -3,11 +3,12 @@ from hashlib import sha256
 import json
 from uuid import uuid4
 
+from app.ai.clarifications import current_conflicts
 from app.ai.models import Analysis
 from app.ai.timing import ANALYSIS_TIMEOUT
 from app.brief.document import generate_document
 from app.repositories.briefs import append_version
-from app.repositories.specifications import snapshot
+from app.repositories.specifications import restore_review_links, snapshot, specification_analysis
 
 from google.cloud import firestore
 from google.cloud.firestore_v1.base_query import FieldFilter
@@ -44,11 +45,17 @@ class RunStore:
     def create(
         self, uid: str, project_id: str, key: str | None, *,
         parent_id: str | None = None, conflict_id: str | None = None, answer: str | None = None,
+        clarification_batch: list[dict[str, str]] | None = None,
         response_revision: int | None = None,
         brief_update: str | None = None, brief_version: int | None = None,
     ):
         run_id = sha256(f"{uid}:{project_id}:{key}".encode()).hexdigest()[:32] if key else uuid4().hex
         submission = [parent_id, conflict_id, answer]
+        if clarification_batch is not None:
+            submission.append(clarification_batch)
+        new_answers = clarification_batch if clarification_batch is not None else (
+            [{"conflict_id": conflict_id, "text": answer}] if conflict_id else []
+        )
         if response_revision is not None:
             submission.append(response_revision)
         if brief_update is not None:
@@ -96,33 +103,47 @@ class RunStore:
                     updates.append(brief_update)
                     refine_brief = True
                     draft_ref = self.db.collection("specification_drafts").document(parent_id)
-                    draft = snapshot(parent, draft_ref.get(transaction=transaction).to_dict())
+                    draft = restore_review_links(
+                        parent, snapshot(parent, draft_ref.get(transaction=transaction).to_dict()),
+                        lambda ancestor: self.runs.document(ancestor).get(transaction=transaction).to_dict(),
+                    )
                     preferences = {"completed": draft["completed"], "reviews": draft["reviews"]}
                 elif response_revision is not None:
                     if parent["status"] != "analysis_completed":
                         raise RunConflict("Wait for the current specification before re-analysing responses.")
                     draft_ref = self.db.collection("specification_drafts").document(parent_id)
-                    draft = snapshot(parent, draft_ref.get(transaction=transaction).to_dict())
+                    draft = restore_review_links(
+                        parent, snapshot(parent, draft_ref.get(transaction=transaction).to_dict()),
+                        lambda ancestor: self.runs.document(ancestor).get(transaction=transaction).to_dict(),
+                    )
                     if draft["revision"] != response_revision:
                         raise RunConflict("Responses changed. Refresh the specification and try again.")
                     responses = list(draft["answers"].values())
-                    if not responses and not parent.get("client_responses"):
-                        raise RunConflict("Save at least one client response before starting re-analysis.")
                     preferences = {"completed": draft["completed"], "reviews": draft["reviews"]}
-                elif conflict_id:
+                elif conflict_id or clarification_batch is not None:
                     if parent["status"] != "contradiction_detected":
                         raise RunConflict("Only an open contradiction can receive a client answer.")
                     active = Analysis.model_validate_json(parent["result_json"]).contradictions
-                    if not any(item.id == conflict_id for item in active):
+                    visible = {item.id: item for item in current_conflicts(active, clarifications, known)}
+                    ids = {item["conflict_id"] for item in new_answers}
+                    if len(ids) != len(new_answers):
+                        raise RunConflict("Send one answer per contradiction.")
+                    if ids - visible.keys():
                         raise RunConflict("This contradiction is no longer open.")
-                    if len(clarifications) >= MAX_CLARIFICATIONS:
+                    if not new_answers and not clarifications:
+                        raise RunConflict("Enter a clarification before rechecking.")
+                    if len(clarifications) + len(new_answers) > MAX_CLARIFICATIONS:
                         raise RunConflict("This analysis has reached its clarification limit.")
                     # The active result can add previously unseen conflicts.
                     by_id = {item["id"]: item for item in known}
                     by_id.update((item.id, item.model_dump()) for item in active)
                     known = list(by_id.values())
-                    clarifications.append({"conflict_id": conflict_id, "text": answer})
-                elif parent["status"] not in FAILURES:
+                    for item in new_answers:
+                        follow_up = visible[item["conflict_id"]].follow_up
+                        clarifications.append(item | {"question": follow_up.question} if follow_up else item)
+                elif parent["status"] not in FAILURES and not (
+                    parent["status"] == "contradiction_detected" and clarifications
+                ):
                     raise RunConflict("Only a failed analysis can be retried.")
 
             saved = {
@@ -191,7 +212,7 @@ class RunStore:
                         brief_ref = self.db.collection("project_briefs").document(project_id)
                         brief = brief_ref.get(transaction=transaction).to_dict()
                         if project and project["owner_uid"] == data["owner_uid"]:
-                            result = Analysis.model_validate_json(updates["result_json"])
+                            result = specification_analysis(data | updates)
                             append_version(transaction, brief_ref, brief, run_id=run_id, title=project["title"],
                                            content=generate_document(result), summary="Generated from client updates")
                 transaction.update(ref, {**updates, "due_at": firestore.DELETE_FIELD})

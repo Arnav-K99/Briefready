@@ -41,7 +41,6 @@ export default function SrsWorkspace({ project, user, brief, refresh }: {
   project: Project; user: User; brief: Brief; refresh: () => void;
 }) {
   const cache = useQueryClient();
-  const { copy, message } = useCopy();
   const key = ['projects', user.uid, project.id, 'srs', brief.version, brief.run_id] as const;
   const document = useQuery({ queryKey: key, queryFn: ({ signal }) => srsApi.get(user, project.id, signal) });
   const matching = (item: SrsDocument) => item.brief_version === brief.version && item.run_id === brief.run_id;
@@ -76,7 +75,11 @@ export default function SrsWorkspace({ project, user, brief, refresh }: {
       </div>
     </section>;
   }
-  const current = document.data;
+  return <SrsViewer current={document.data} project={project} />;
+}
+
+export function SrsViewer({ current, project }: { current: SrsDocument; project: Project }) {
+  const { copy, message } = useCopy();
   return <section className="brief-layout srs-layout">
     <article className="surface brief-document srs-document" aria-labelledby="srs-title">
       <header className="brief-doc-header">

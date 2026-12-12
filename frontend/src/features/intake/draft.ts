@@ -30,6 +30,7 @@ export const useDraft = create<{
   documents: SourceDocument[];
   setRequest: (request: string) => void;
   loadSample: (sample: Sample) => void;
+  useSampleAsDraft: () => void;
   addDocuments: (documents: SourceDocument[]) => void;
   removeDocument: (id: string) => void;
   clear: () => void;
@@ -37,9 +38,13 @@ export const useDraft = create<{
   request: '',
   sample: null,
   documents: [],
-  setRequest: (request) => set({ request }),
+  setRequest: (request) => set({ request, sample: null }),
   loadSample: (sample) => set({ request: sample.text, sample, documents: [] }),
-  addDocuments: (documents) => set((state) => ({ documents: [...state.documents, ...documents] })),
+  useSampleAsDraft: () => set({ sample: null }),
+  addDocuments: (documents) => set((state) => ({
+    documents: [...state.documents, ...documents],
+    sample: documents.length ? null : state.sample,
+  })),
   removeDocument: (id) => set((state) => ({ documents: state.documents.filter((document) => document.id !== id) })),
   clear: () => set({ request: '', sample: null, documents: [] }),
 }));

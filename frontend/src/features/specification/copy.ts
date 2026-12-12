@@ -40,7 +40,7 @@ export function formatRecommendation(item: Recommendation, review?: Review) {
 
 export function formatChecklist(spec: Specification) {
   return spec.analysis.deliverables.map((item) =>
-    `[${spec.completed[item.requirement_id] ? 'x' : ' '}] ${item.name} · ${item.requirement_id} · ${item.status === 'confirmed' ? 'Confirmed' : 'To be confirmed'}${item.source ? ` · “${item.source.quote}”` : ''}`,
+    `[${spec.completed[item.requirement_id] ? 'x' : ' '}] ${item.name}`,
   ).join('\n');
 }
 

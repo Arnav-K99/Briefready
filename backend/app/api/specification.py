@@ -7,7 +7,7 @@ from app.ai.models import Analysis, Gap
 from app.api.analysis import AnalysisRun, Consent, Key, RunId, enqueue, missing_project
 from app.api.projects import IdPattern, Repository, User
 from app.repositories.specifications import (
-    SpecificationChanged, SpecificationNotReady, SpecificationStore, questions_by_id,
+    SpecificationChanged, SpecificationNotReady, SpecificationStore, questions_by_id, reviewed_analysis,
 )
 from app.schemas import RequestModel, validate_text
 
@@ -148,10 +148,20 @@ def deliverable(payload: ChecklistEdit, request: Request, user: User, projects: 
 @router.patch("/specification/recommendations", response_model=Specification)
 def recommendation(payload: ReviewEdit, request: Request, user: User, projects: Repository):
     def edit(analysis, draft):
-        if payload.recommendation_id not in {item.id for item in analysis.recommendations}:
+        visible = reviewed_analysis(analysis, draft["reviews"])
+        tip = next((item for item in visible.recommendations if item.id == payload.recommendation_id), None)
+        if tip is None:
             raise HTTPException(422, detail={"code": "unknown_recommendation", "message": "Select a recommendation from this analysis."})
         if (payload.state == "modified") != (payload.modification is not None):
             raise HTTPException(422, detail={"code": "invalid_modification", "message": "Enter a modification when choosing Modify."})
-        draft["reviews"][payload.recommendation_id] = {"state": payload.state, "modification": payload.modification}
+        review = {"state": payload.state, "modification": payload.modification}
+        if payload.state == "considered":
+            gap = next((item for item in analysis.gaps if item.id == tip.requirement_id), None)
+            if gap:
+                review["accepted"] = {"gap": gap.model_dump(), "recommendation": tip.model_dump()}
+            else:
+                requirement = next(item for item in analysis.requirements if item.id == tip.requirement_id)
+                review["accepted"] = {"requirement": requirement.model_dump(), "recommendation": tip.model_dump()}
+        draft["reviews"][payload.recommendation_id] = review
 
     return access(request, projects, user, payload.project_id, payload=payload, mutate=edit)

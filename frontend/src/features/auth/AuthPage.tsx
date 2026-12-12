@@ -15,6 +15,9 @@ function authMessage(error: unknown) {
     case 'auth/wrong-password':
     case 'auth/user-not-found':
       return 'Check your email and password and try again.';
+    case 'auth/invalid-refresh-token':
+    case 'auth/user-token-expired':
+      return 'Your sign-in session expired. Sign in again.';
     case 'auth/email-already-in-use':
       return 'An account already uses that email. Sign in instead.';
     case 'auth/weak-password':

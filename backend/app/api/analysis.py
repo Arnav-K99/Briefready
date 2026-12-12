@@ -1,9 +1,11 @@
-from datetime import datetime
+from datetime import datetime, timezone
+from math import ceil
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Header, HTTPException, Path, Request
 from pydantic import BaseModel, Field, field_validator
 
+from app.ai.clarifications import current_conflicts
 from app.ai.models import Analysis, Stage
 from app.api.projects import IdPattern, Repository, User
 from app.repositories.analysis_runs import AnalysisRateLimited, RunConflict, RunNotFound
@@ -14,9 +16,17 @@ Key = Annotated[str | None, Header(pattern=IdPattern)]
 RunId = Annotated[str, Path(pattern=IdPattern)]
 
 MESSAGES = {
-    "invalid_agent_output": "The analysis could not be validated. Try again.",
-    "model_unavailable": "NVIDIA inference is temporarily unavailable. Try again later.",
+    "invalid_agent_output": "The AI provider returned a result that BriefReady could not validate. Your project and client responses are saved. You can retry this analysis.",
+    "model_unavailable": "The AI provider inference is temporarily unavailable. Try again later.",
     "analysis_failed": "The analysis could not be completed. Try again.",
+}
+
+
+MODEL_FAILURE_MESSAGES = {
+    "rate_limited": "The AI provider is rate-limiting analysis. Your project and client answers are saved. If the limit persists after a minute, the provider may have reached a longer quota.",
+    "timeout": "The AI provider did not finish in time. Your project is saved. You can retry the analysis.",
+    "connection": "The server could not connect to the AI provider. Your project is saved. Try again in a moment.",
+    "configuration": "The AI provider rejected the configured credentials or model. Your project is saved. The server configuration needs attention.",
 }
 
 
@@ -35,8 +45,7 @@ class StartAnalysis(Consent):
     project_id: Annotated[str, Field(pattern=IdPattern)]
 
 
-class Clarification(StartAnalysis):
-    run_id: Annotated[str, Field(pattern=IdPattern)]
+class ClarificationAnswer(RequestModel):
     conflict_id: Annotated[str, Field(pattern=r"^CON-[a-f0-9]{16}$")]
     answer: Annotated[str, Field(min_length=1, max_length=4000)]
 
@@ -46,11 +55,21 @@ class Clarification(StartAnalysis):
         return validate_text(answer)
 
 
+class Clarification(StartAnalysis, ClarificationAnswer):
+    run_id: Annotated[str, Field(pattern=IdPattern)]
+
+
+class ClarificationBatch(StartAnalysis):
+    run_id: Annotated[str, Field(pattern=IdPattern)]
+    clarifications: Annotated[list[ClarificationAnswer], Field(max_length=16)]
+
+
 class AnalysisRun(BaseModel):
     id: str
     project_id: str
     parent_run_id: str | None
     clarification_count: int
+    saved_clarifications: dict[str, str] = Field(default_factory=dict)
     status: Literal["queued", "analysis_running", "contradiction_detected", "analysis_completed",
                     "invalid_agent_output", "model_unavailable", "analysis_failed"]
     stage: Stage | None
@@ -60,11 +79,34 @@ class AnalysisRun(BaseModel):
 
 
 def view(run_id: str, data: dict) -> AnalysisRun:
+    message = MESSAGES.get(data["status"])
+    if data["status"] == "model_unavailable":
+        message = MODEL_FAILURE_MESSAGES.get(data.get("failure_reason"), message)
+        if data.get("failure_reason") == "rate_limited" and data.get("provider_retry_at"):
+            minutes = ceil((data["provider_retry_at"] - datetime.now(timezone.utc)).total_seconds() / 60)
+            message = "The AI provider rate-limited this run. Your project and client answers are saved."
+            if minutes > 0:
+                unit = "minute" if minutes == 1 else "minutes"
+                message += f" The provider requested about {minutes} more {unit} before retrying."
+            else:
+                message += " The provider’s suggested wait has passed. You can retry."
+    result = Analysis.model_validate_json(data["result_json"]) if "result_json" in data else None
+    if result and result.contradictions:
+        result = result.model_copy(update={
+            "contradictions": current_conflicts(
+                result.contradictions, data.get("clarifications", []), data.get("known_conflicts"),
+            ),
+        })
+    active = {item.id for item in result.contradictions} if result else set()
     return AnalysisRun(
         id=run_id, project_id=data["project_id"], status=data["status"], stage=data["stage"],
-        created_at=data["created_at"], message=MESSAGES.get(data["status"]),
+        created_at=data["created_at"], message=message,
         parent_run_id=data.get("parent_run_id"), clarification_count=len(data.get("clarifications", [])),
-        result=Analysis.model_validate_json(data["result_json"]) if "result_json" in data else None,
+        saved_clarifications={
+            item["conflict_id"]: item["text"] for item in data.get("clarifications", [])
+            if item["conflict_id"] in active
+        },
+        result=result,
     )
 
 
@@ -107,6 +149,18 @@ def clarify(payload: Clarification, request: Request, user: User, projects: Repo
         raise missing_project()
     return enqueue(request, user.uid, payload.project_id, idempotency_key,
                    parent_id=payload.run_id, conflict_id=payload.conflict_id, answer=payload.answer)
+
+
+@router.post("/contradictions/recheck", status_code=202, response_model=AnalysisRun)
+def recheck(payload: ClarificationBatch, request: Request, user: User, projects: Repository, idempotency_key: Key = None):
+    if projects.get(user.uid, payload.project_id) is None:
+        raise missing_project()
+    return enqueue(
+        request, user.uid, payload.project_id, idempotency_key, parent_id=payload.run_id,
+        clarification_batch=[
+            {"conflict_id": item.conflict_id, "text": item.answer} for item in payload.clarifications
+        ],
+    )
 
 
 @router.get("/analysis-runs/latest/{project_id}", response_model=AnalysisRun | None)

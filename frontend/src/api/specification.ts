@@ -12,6 +12,7 @@ export type Requirement = {
 export type Question = {
   id: string; decision: string; status: 'unclear' | 'missing'; priority: Priority; question: string;
   reason: string; evidence: Evidence | null; related_requirement_ids: string[];
+  follow_up?: { previous_question_id: string; previous_statement: string; answer: Evidence } | null;
 };
 export type QuestionEntry = { question: Question; answer: string | null; current: boolean };
 export type Recommendation = {

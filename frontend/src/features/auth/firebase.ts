@@ -18,7 +18,7 @@ function initializeAuth() {
     throw new Error('Set the Auth Emulator URL for the demo Firebase project.');
   }
   const auth = getAuth(initializeApp({ projectId, apiKey, authDomain }));
-  if (emulatorUrl) connectAuthEmulator(auth, emulatorUrl);
+  if (emulatorUrl) connectAuthEmulator(auth, emulatorUrl, { disableWarnings: true });
   return auth;
 }
 

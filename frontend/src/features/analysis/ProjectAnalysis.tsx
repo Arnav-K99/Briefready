@@ -1,3 +1,4 @@
+import { analysisProviderName } from '../../api/analysis';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { User } from 'firebase/auth';
 import { CircleAlert, LoaderCircle } from 'lucide-react';
@@ -10,7 +11,7 @@ import type { Project } from '../../api/projects';
 import { Button } from '../../components/Button';
 import { firebaseAuth } from '../auth/firebase';
 import { SourcePreview } from '../intake/SourcePreview';
-import { ConflictCard } from './ConflictCard';
+import { ConflictForm } from './ConflictCard';
 import { briefKey, useBrief } from '../brief/useBrief';
 
 const SrsWorkspace = lazy(() => import('../srs/SrsWorkspace'));
@@ -106,26 +107,21 @@ export function ProjectAnalysis({ project, user }: { project: Project; user: Use
   }
 
   if (run?.status === 'contradiction_detected') {
+    const hasConflicts = Boolean(run.result?.contradictions.length);
     return (
       <section className="conflict-workspace" aria-labelledby="conflict-workspace-title">
         <div className="analysis-notice conflict-notice">
           <CircleAlert size={23} aria-hidden="true" />
           <div>
-            <h2 id="conflict-workspace-title">{run.clarification_count ? 'Contradictions still need clarification' : 'Clarification required'}</h2>
-            <p>The specification is paused. Ask the client which statement to follow, then enter their answer below.</p>
+            <h2 id="conflict-workspace-title">{!hasConflicts ? 'Saved clarifications ready to apply'
+              : run.clarification_count ? 'Contradictions still need clarification' : 'Clarification required'}</h2>
+            <p>{hasConflicts ? 'Enter the client’s answers below, then recheck them together.'
+              : 'Recheck to apply the answers already saved for this project.'}</p>
           </div>
         </div>
-        {run.result?.contradictions.map((conflict) => {
-          const lastAction = submit.variables;
-          const thisCard = lastAction?.kind === 'clarify' && lastAction.conflictId === conflict.id;
-          return (
-            <ConflictCard key={`${run.id}:${conflict.id}`} conflict={conflict} project={project}
-              pending={thisCard && submit.isPending} disabled={submit.isPending}
-              error={thisCard && submit.isError ? submit.error.message : null}
-              onSubmit={(answer) => submit.mutate({ kind: 'clarify', runId: run.id, conflictId: conflict.id, answer })}
-            />
-          );
-        })}
+        <ConflictForm key={run.id} run={run} project={project} busy={submit.isPending}
+          error={submit.isError ? submit.error.message : null}
+          onSubmit={(clarifications) => submit.mutate({ kind: 'clarify', runId: run.id, clarifications })} />
         {submit.isError && <Button onClick={() => void latest.refetch()}>Check latest analysis</Button>}
       </section>
     );
@@ -150,9 +146,10 @@ export function ProjectAnalysis({ project, user }: { project: Project; user: Use
       <form className="surface analysis-start" onSubmit={start}>
         <h2>{run ? 'Retry analysis' : 'Analyse this request'}</h2>
         {run?.message && <p className="field-error" role="alert">{run.message}</p>}
+        {run?.parent_run_id && <p>Retrying uses the same saved client responses and updates.</p>}
         <label className="analysis-consent">
           <input type="checkbox" name="allowExternalProcessing" required />
-          <span>Send the client’s request, supporting documents and any saved clarifications to NVIDIA for analysis.</span>
+          <span>Send the client’s request, supporting documents and any saved clarifications to {analysisProviderName} for analysis.</span>
         </label>
         {submit.isError && (
           <>

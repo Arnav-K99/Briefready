@@ -1,10 +1,11 @@
 import asyncio
 import logging
+from datetime import datetime, timedelta, timezone
 
 from google.api_core.exceptions import GoogleAPIError
 
 from app.ai.graph import analyze
-from app.ai.models import Conflict, Source, Stage
+from app.ai.models import Analysis, Conflict, Gap, Source, Stage
 from app.ai.provider import Model, ModelUnavailable
 from app.ai.timing import ANALYSIS_TIMEOUT
 from app.ai.validation import InvalidAgentOutput, stable_id
@@ -36,6 +37,19 @@ class AnalysisWorker:
                 logger.warning("Analysis worker storage temporarily unavailable.")
             await asyncio.sleep(1)
 
+    def previous_specification(self, record: dict) -> dict | None:
+        parent_id = record.get("parent_run_id")
+        for _ in range(32):
+            if not parent_id:
+                break
+            parent = self.store.get(record["owner_uid"], parent_id)
+            if not parent or parent["project_id"] != record["project_id"]:
+                break
+            if parent["status"] == "analysis_completed":
+                return parent
+            parent_id = parent.get("parent_run_id")
+        return None
+
     async def process(self, run_id: str, record: dict) -> None:
         attempt = record["attempt"]
 
@@ -53,16 +67,45 @@ class AnalysisWorker:
                 sources = [Source(id="request", text=project.request)]
                 sources.extend(Source(id=f"document-{i}", text=item.text)
                                for i, item in enumerate(project.documents, start=1))
+                answered_questions = {}
                 for response in record.get("client_responses", []):
                     question, answer = response["question"], response["answer"]
-                    sources.append(Source(
-                        id=stable_id("response", question["id"], answer), text=answer, question=question["question"],
-                    ))
+                    source_id = stable_id("response", question["id"], answer)
+                    sources.append(Source(id=source_id, text=answer, question=question["question"]))
+                    answered_questions[source_id] = Gap.model_validate(question)
                 sources.extend(Source(id=f"update-{index}", text=update)
                                for index, update in enumerate(record.get("client_updates", []), start=1))
                 known, targets = add_clarification_sources(sources, record)
+                baseline = await asyncio.to_thread(self.previous_specification, record)
+                previous = Analysis.model_validate_json(baseline["result_json"]) if baseline else None
+                new_source_ids = set()
+                if baseline and previous:
+                    current_questions = {question.id for question in answered_questions.values()}
+                    previously_open = {question.id for question in previous.gaps}
+                    removed = [
+                        Gap.model_validate(response["question"])
+                        for response in baseline.get("client_responses", [])
+                        if response["question"]["id"] not in current_questions | previously_open
+                    ]
+                    removed_ids = {question.id for question in removed}
+                    reopened = [
+                        question for question in removed if not question.follow_up
+                        or question.follow_up.previous_question_id not in removed_ids
+                    ]
+                    previous = previous.model_copy(update={"gaps": [*previous.gaps, *reopened]})
+                    old_sources = {
+                        stable_id("response", response["question"]["id"], response["answer"])
+                        for response in baseline.get("client_responses", [])
+                    }
+                    for prefix, field in (("clarification", "clarifications"), ("update", "client_updates")):
+                        old_sources.update(f"{prefix}-{i}" for i in range(1, len(baseline.get(field, [])) + 1))
+                    new_source_ids = {
+                        source.id for source in sources
+                        if source.id.startswith(("response-", "update-", "clarification-")) and source.id not in old_sources
+                    }
                 result = await analyze(
                     self.model, sources, progress, clarification_targets=targets, known_conflicts=known,
+                    answered_questions=answered_questions, previous=previous, new_source_ids=new_source_ids,
                 )
                 result_json = result.model_dump_json()
                 if len(result_json.encode("utf-8")) > 750_000:
@@ -75,8 +118,14 @@ class AnalysisWorker:
             return
         except InvalidAgentOutput:
             updates = {"status": "invalid_agent_output"}
-        except (ModelUnavailable, TimeoutError):
-            updates = {"status": "model_unavailable"}
+        except ModelUnavailable as error:
+            logger.warning("The AI provider analysis stopped (%s).", error.reason)
+            updates = {"status": "model_unavailable", "failure_reason": error.reason}
+            if error.retry_after:
+                updates["provider_retry_at"] = datetime.now(timezone.utc) + timedelta(seconds=error.retry_after)
+        except TimeoutError:
+            logger.warning("Analysis exceeded its time limit.")
+            updates = {"status": "model_unavailable", "failure_reason": "timeout"}
         except GoogleAPIError:
             # Leave the lease for recovery by a later worker.
             raise
@@ -99,5 +148,8 @@ def add_clarification_sources(sources: list[Source], record: dict):
         if len(retained) == len(known):
             break
         known = retained
-    sources.extend(Source(id=key, text=item["text"]) for key, item in usable.items())
+    sources.extend(
+        Source(id=key, text=item["text"], question=item.get("question") or known[item["conflict_id"]].question)
+        for key, item in usable.items()
+    )
     return list(known.values()), {key: item["conflict_id"] for key, item in usable.items()}

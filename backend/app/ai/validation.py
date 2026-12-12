@@ -38,6 +38,30 @@ def locate(quote: Quote, sources: list[Source]) -> Location:
     return Location(**quote.model_dump(), start=start, end=start + len(quote.quote))
 
 
+_QUOTE_EQUIVALENTS = {
+    "'": "['‘’]", "‘": "['‘’]", "’": "['‘’]",
+    '"': '["“”]', '“': '["“”]', '”': '["“”]',
+}
+
+
+def restore_exact_quote(quote: Quote, sources: list[Source]) -> None:
+    """Restore a unique verbatim span after model whitespace or smart-quote changes."""
+    source = next((item for item in sources if item.id == quote.source_id), None)
+    text = quote.quote.strip()
+    if not source or not text or quote.quote in source.text:
+        locate(quote, sources)
+        return
+    words = [
+        "".join(_QUOTE_EQUIVALENTS.get(character, re.escape(character)) for character in word)
+        for word in text.split()
+    ]
+    matches = re.finditer(r"\s+".join(words), source.text)
+    first = next(matches, None)
+    if first is not None and next(matches, None) is None and len(first.group()) <= 1000:
+        quote.quote = first.group()
+    locate(quote, sources)
+
+
 _DEADLINE = re.compile(r"(?im)^\s*((?:the )?launch deadline (?:is|must be) (\d{4}-\d{2}-\d{2}))[.!]?[ \t]*$")
 
 

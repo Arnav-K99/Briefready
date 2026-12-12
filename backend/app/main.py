@@ -11,7 +11,7 @@ from firebase_admin import firestore
 from google.api_core.exceptions import GoogleAPIError
 from google.auth.credentials import AnonymousCredentials
 
-from app.ai.provider import Model, NVIDIA, NVIDIAConfig
+from app.ai.provider import Model, configured_provider
 from app.api.analysis import router as analysis_router
 from app.api.body_limit import BodyLimit
 from app.api.briefs import router as briefs_router
@@ -27,7 +27,6 @@ from app.services.analysis_worker import AnalysisWorker
 
 def create_app(model: Model | None = None) -> FastAPI:
     settings = Settings.from_env()
-    provider_config = NVIDIAConfig.from_env() if model is None else None
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -39,7 +38,7 @@ def create_app(model: Model | None = None) -> FastAPI:
         try:
             app.state.firebase = firebase
             app.state.db = firestore.client(app=firebase)
-            provider = NVIDIA(provider_config) if provider_config else None
+            provider = configured_provider() if model is None else None
             active_model = model if model is not None else provider
             task = None
             try:

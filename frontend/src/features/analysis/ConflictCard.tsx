@@ -1,6 +1,6 @@
-import type { FormEvent } from 'react';
-import { useEffect, useId, useRef, useState } from 'react';
-import type { Category, Contradiction } from '../../api/analysis';
+import { analysisProviderName } from '../../api/analysis';
+import { useEffect, useId, useState } from 'react';
+import type { AnalysisRun, Category, ClarificationAnswer, Contradiction } from '../../api/analysis';
 import type { Project } from '../../api/projects';
 import { Button } from '../../components/Button';
 
@@ -21,37 +21,19 @@ function sourceLabel(id: string, project: Project) {
   return id.startsWith('clarification-') ? `Client clarification ${id.slice(14)}` : id;
 }
 
-export function ConflictCard({
-  conflict, project, pending, disabled, error, onSubmit,
+function ConflictCard({
+  conflict, project, answer, savedAnswer, disabled, onChange,
 }: {
   conflict: Contradiction;
   project: Project;
-  pending: boolean;
+  answer: string;
+  savedAnswer?: string;
   disabled: boolean;
-  error: string | null;
-  onSubmit: (answer: string) => void;
+  onChange: (answer: string) => void;
 }) {
   const id = useId();
-  const [answer, setAnswer] = useState('');
-  const field = useRef<HTMLTextAreaElement>(null);
-  const hasDraft = Boolean(answer);
-
-  useEffect(() => {
-    if (!hasDraft) return;
-    function guard(event: BeforeUnloadEvent) { event.preventDefault(); }
-    window.addEventListener('beforeunload', guard);
-    return () => window.removeEventListener('beforeunload', guard);
-  }, [hasDraft]);
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!answer.trim()) {
-      field.current?.setCustomValidity('Enter the client’s clarification.');
-      field.current?.reportValidity();
-      return;
-    }
-    onSubmit(answer);
-  }
+  const reason = conflict.follow_up?.reason ?? conflict.explanation;
+  const question = conflict.follow_up?.question ?? conflict.question;
 
   return (
     <article className="surface conflict-card" aria-labelledby={`${id}-title`}>
@@ -68,7 +50,7 @@ export function ConflictCard({
           </figure>
         ))}
       </div>
-      <p className="conflict-explanation">{conflict.explanation}</p>
+      <p className="conflict-explanation">{savedAnswer && <><strong>Why it’s still open</strong>{' '}</>}{reason}</p>
       {conflict.requirement_ids.length > 0 && (
         <dl className="conflict-affected">
           <dt>Affected requirements</dt>
@@ -78,32 +60,65 @@ export function ConflictCard({
           }).join(', ')}</dd>
         </dl>
       )}
-      <form className="clarification-form" onSubmit={submit}>
-        <p className="clarification-question" id={`${id}-question`}>{conflict.question}</p>
+      <div className="clarification-form">
+        <p className="clarification-question" id={`${id}-question`}>{question}</p>
         <label htmlFor={`${id}-answer`}>Client’s clarification</label>
         <textarea
-          ref={field}
           id={`${id}-answer`}
-          name="answer"
+          name={conflict.id}
           autoComplete="off"
-          required
+          disabled={disabled}
           maxLength={4000}
           rows={3}
-          aria-describedby={`${id}-question ${id}-submit-help`}
+          aria-describedby={`${id}-question`}
           value={answer}
-          onChange={(event) => {
-            event.currentTarget.setCustomValidity('');
-            setAnswer(event.target.value);
-          }}
+          onChange={(event) => onChange(event.target.value)}
         />
-        {error && <p className="field-error" role="alert">{error}</p>}
-        <div className="clarification-actions">
-          <p id={`${id}-submit-help`}>Submitting sends the request and clarification to NVIDIA for re-analysis.</p>
-          <Button type="submit" variant="primary" disabled={disabled}>
-            {pending ? 'Submitting clarification…' : 'Submit clarification'}
-          </Button>
-        </div>
-      </form>
+      </div>
     </article>
+  );
+}
+
+export function ConflictForm({ run, project, busy, error, onSubmit }: {
+  run: AnalysisRun; project: Project; busy: boolean; error: string | null;
+  onSubmit: (answers: ClarificationAnswer[]) => void;
+}) {
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const helpId = useId();
+  const saved = run.saved_clarifications ?? {};
+  const conflicts = run.result?.contradictions ?? [];
+  const answers = conflicts.flatMap(({ id }) => {
+    const answer = draft[id]?.trim();
+    return answer && answer !== saved[id]?.trim() ? [{ conflict_id: id, answer }] : [];
+  });
+  const dirty = answers.length > 0;
+  const canRecheck = dirty || run.clarification_count > 0;
+
+  useEffect(() => {
+    if (!dirty) return;
+    function guard(event: BeforeUnloadEvent) { event.preventDefault(); }
+    window.addEventListener('beforeunload', guard);
+    return () => window.removeEventListener('beforeunload', guard);
+  }, [dirty]);
+
+  return (
+    <form className="conflict-workspace" onSubmit={(event) => {
+      event.preventDefault();
+      if (!busy && canRecheck) onSubmit(answers);
+    }}>
+      {conflicts.map((conflict) => (
+        <ConflictCard key={conflict.id} conflict={conflict} project={project} disabled={busy}
+          savedAnswer={saved[conflict.id]}
+          answer={draft[conflict.id] ?? ''}
+          onChange={(answer) => setDraft((previous) => ({ ...previous, [conflict.id]: answer }))} />
+      ))}
+      <div className="surface p-5">
+        <p id={helpId}>Save the entered answers and send them with the request and previous clarifications to {analysisProviderName} for re-analysis.</p>
+        <Button type="submit" variant="primary" className="mt-3" disabled={busy || !canRecheck} aria-describedby={helpId}>
+          {busy ? 'Saving clarifications…' : 'Recheck saved clarifications'}
+        </Button>
+        {error && <p className="field-error" role="alert">{error}</p>}
+      </div>
+    </form>
   );
 }

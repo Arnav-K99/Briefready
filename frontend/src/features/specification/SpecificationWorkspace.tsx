@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { User } from 'firebase/auth';
 import { useRef } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import type { AnalysisRun } from '../../api/analysis';
 import type { Project } from '../../api/projects';
 import { specificationApi } from '../../api/specification';
@@ -17,6 +17,8 @@ export default function SpecificationWorkspace({ project, user, run, refresh }: 
   project: Project; user: User; run: AnalysisRun; refresh: () => void;
 }) {
   const [search] = useSearchParams();
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
   const view = search.get('view');
   const queryClient = useQueryClient();
   const key = ['projects', user.uid, project.id, 'specification', run.id] as const;
@@ -42,7 +44,12 @@ export default function SpecificationWorkspace({ project, user, run, refresh }: 
         const fresh = await specificationApi.rerun(user, project.id, next, submission.current.key);
         const runKey = ['projects', user.uid, project.id, 'analysis'];
         await queryClient.cancelQueries({ queryKey: runKey, exact: true });
-        if (firebaseAuth?.currentUser?.uid === user.uid) queryClient.setQueryData(runKey, fresh);
+        if (firebaseAuth?.currentUser?.uid !== user.uid) return;
+        queryClient.setQueryData(runKey, fresh);
+        if (window.location.pathname === pathname && new URLSearchParams(window.location.search).get('view') === 'responses') {
+          void navigate(pathname, { replace: true });
+          window.scrollTo(0, 0);
+        }
       }
     },
   });
@@ -76,7 +83,8 @@ export default function SpecificationWorkspace({ project, user, run, refresh }: 
           onSave={(edits) => editResponses(edits, false)} onRerun={(edits) => editResponses(edits, true)} />
         : <>
           <SpecificationPanel spec={visible} project={project} busy={mutation.isPending} copy={copy}
-            onEdit={(change) => mutation.mutate({ spec: data, change })} />
+            onEdit={(change) => mutation.mutate({ spec: data, change })}
+            onRerun={() => mutation.mutate({ spec: data, rerun: true })} />
           <details className="surface spec-source">
             <summary>Original client material</summary>
             <SourcePreview request={project.request} documents={project.documents} />
