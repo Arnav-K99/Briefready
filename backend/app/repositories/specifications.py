@@ -132,12 +132,8 @@ def reviewed_analysis(analysis: Analysis, reviews: dict) -> Analysis:
         confirmed[current.id] = tip.explanation
     if not confirmed and not duplicates and not accepted_gaps:
         return analysis
-    open_gaps = [
-        item for item in analysis.gaps
-        if item.id not in accepted_gaps and (not item.related_requirement_ids or not all(
-            key in confirmed or key in duplicates for key in item.related_requirement_ids
-        ))
-    ]
+    # Related requirements provide context. Each gap needs its own decision.
+    open_gaps = [item for item in analysis.gaps if item.id not in accepted_gaps]
     visible_targets = ({item.id for item in analysis.requirements} - duplicates) | {
         item.id for item in open_gaps
     } | accepted_gaps.keys()

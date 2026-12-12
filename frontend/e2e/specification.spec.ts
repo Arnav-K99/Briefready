@@ -57,6 +57,7 @@ for (const width of [375, 1440]) {
     const confirmedListing = page.locator('details[data-status="confirmed"]').filter({ hasText: 'Vendor listing' });
     await confirmedListing.locator('summary').click();
     await expect(page.getByText('Accepted', { exact: true })).toBeVisible();
+    await expect(missingCard).toHaveCount(1);
     const reanalysis = page.waitForResponse((response) =>
       response.url().endsWith('/client-responses/reanalyze') && response.request().method() === 'POST');
     await page.getByRole('button', { name: 'Re-analyse specification' }).click();

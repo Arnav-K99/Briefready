@@ -452,13 +452,18 @@ def test_accepted_recommendation_is_preserved_when_analysis_renames_the_requirem
     new_run = original.model_copy(update={
         "requirements": [renamed],
         "recommendations": [],
-        "gaps": [gap.model_copy(update={"related_requirement_ids": [renamed.id]}) for gap in original.gaps],
+        "gaps": [
+            original.gaps[0].model_copy(update={
+                "id": f"GAP-{index}", "decision": decision, "related_requirement_ids": [renamed.id],
+            })
+            for index, decision in enumerate(("Payment method", "Delivery area", "Menu items"))
+        ],
     })
     accepted = reviewed_analysis(new_run, reviews)
     assert accepted.requirements[0].status == "confirmed"
     assert tip.explanation in accepted.requirements[0].description
-    assert accepted.recommendations[0].id == tip.id
-    assert accepted.recommendations[0].requirement_id == renamed.id
-    assert not accepted.gaps
+    saved_tip = next(item for item in accepted.recommendations if item.id == tip.id)
+    assert saved_tip.requirement_id == renamed.id
+    assert accepted.gaps == new_run.gaps
     reopened = reviewed_analysis(new_run, {tip.id: {"state": "rejected", "modification": None}})
     assert reopened.requirements[0].status == "unclear" and reopened.gaps
