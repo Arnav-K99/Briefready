@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ArrowRight, FileText, PencilLine, Upload, X } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Button } from '../../components/Button';
-import { demoPath } from '../demo/market';
 import { documentLimit, readDocuments, requestLimit, samples, useDraft } from './draft';
 import type { Sample } from './draft';
 
@@ -187,7 +186,6 @@ export function Intake() {
         <div className="surface intake-actions">
           <div className="sample-actions">
             <h2>Try a sample request</h2>
-            <Link to={demoPath} className="button button--secondary">Explore full demo</Link>
             <div className="flex flex-wrap gap-x-2">
               {samples.map((sample) => (
                 <Button key={sample.name} variant="quiet" disabled={importing} onClick={() => loadSample(sample)}>

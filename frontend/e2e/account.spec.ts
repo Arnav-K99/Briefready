@@ -74,8 +74,11 @@ test('keeps guest demo local and sign-in controls usable on mobile', async ({ pa
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await expect(page.getByLabel('Email address')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
-  await page.getByRole('link', { name: 'Continue as guest' }).click();
-  await page.getByRole('link', { name: 'Explore full demo' }).click();
+  await expect(page.getByRole('link', { name: 'Continue as guest' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Sign in with shared account' })).toHaveCount(0);
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: 'Explore full demo' })).toHaveCount(0);
+  await page.goto('/demo/market');
   await expect(page.getByRole('heading', { name: 'Neighbourhood Market' })).toBeVisible();
   await page.getByRole('navigation', { name: 'Project workflow' }).getByRole('link', { name: 'New project' }).click();
   await page.getByRole('button', { name: 'Neighbourhood Market' }).click();
