@@ -44,12 +44,24 @@ async def recommend(model: Model, requirements: list[Requirement], gaps: list[Ga
     return cover_open_decisions(requirements, gaps, recommendations)
 
 
+_DEFERRAL_TITLE = re.compile(
+    r"^(?:defer|postpone|delay|revisit later|decide later|drop|omit|remove|exclude|leave out)\b", re.I,
+)
+_DEFERRAL_EXPLANATION = re.compile(
+    r"^(?:defer|postpone|delay)\b|\b(?:omit|exclude|drop|remove|leave out)\b[^.!?]*\b(?:from|of)\s+(?:the\s+)?(?:current\s+)?scope\b",
+    re.I,
+)
+
+
+def offers_concrete_choice(item: Recommendation) -> bool:
+    return not (_DEFERRAL_TITLE.search(item.title) or _DEFERRAL_EXPLANATION.search(item.explanation))
+
+
 def cover_open_decisions(
     requirements: list[Requirement], gaps: list[Gap], recommendations: list[Recommendation],
 ) -> list[Recommendation]:
-    recommendations = list(recommendations)
-    covered = {item.requirement_id for item in recommendations if item.title != "Defer this decision"}
-    deferred = {item.requirement_id for item in recommendations if item.title == "Defer this decision"}
+    recommendations = [item for item in recommendations if offers_concrete_choice(item)]
+    covered = {item.requirement_id for item in recommendations}
     open_targets = {item.id: (item.decision, item.question) for item in gaps}
     open_targets.update({
         item.id: (item.title, item.description) for item in requirements if item.status == "unclear"
@@ -70,16 +82,4 @@ def cover_open_decisions(
                 title=name, explanation=explanation, reason=f"Provides a starting choice for {title}.",
                 benefit=benefit, trade_offs=trade_offs,
             ))
-            continue
-        if target in deferred:
-            continue
-        recommendations.append(Recommendation(
-            id=stable_id("REC", target, "defer"),
-            requirement_id=target,
-            title="Defer this decision",
-            explanation=f"Defer the decision on {title} and omit the unresolved detail from the current scope.",
-            reason="The available information does not establish a concrete choice.",
-            benefit="The agreed work can proceed while the decision is deferred.",
-            trade_offs="The deferred detail may need a separate decision and scope update later.",
-        ))
     return recommendations

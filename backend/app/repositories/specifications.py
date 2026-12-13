@@ -1,6 +1,6 @@
 from google.cloud import firestore
 
-from app.ai.agents.recommendation import cover_open_decisions
+from app.ai.agents.recommendation import cover_open_decisions, offers_concrete_choice
 from app.ai.models import Analysis, Gap, Quote, Recommendation, Requirement
 
 
@@ -61,7 +61,8 @@ def accepted_recommendations(analysis: Analysis, reviews: dict) -> dict:
                 "recommendation": recommendation.model_dump(),
                 "gap": gaps[recommendation.requirement_id].model_dump(),
             }
-    return accepted
+    return {key: item for key, item in accepted.items()
+            if offers_concrete_choice(Recommendation.model_validate(item["recommendation"]))}
 
 
 def restore_review_links(run: dict, draft: dict, get_parent) -> dict:

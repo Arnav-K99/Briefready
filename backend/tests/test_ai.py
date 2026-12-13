@@ -524,3 +524,25 @@ def test_required_topics_stop_appearing_when_confirmed():
         index = next(i for i, node in enumerate(document.content)
                      if node.type == "heading" and node.content[0].text == title)
         assert document.content[index + 1].content[0].text == expected
+
+
+def test_deferral_suggestions_leave_questions_open():
+    from app.ai.models import Recommendation
+    from app.repositories.specifications import reviewed_analysis
+
+    result, _ = invoke(ScriptedModel())
+    gap = next(item for item in result.gaps if item.kind == "scope")
+    old = Recommendation(
+        id="REC-deferred", requirement_id=gap.id, title="Defer this decision",
+        explanation="Omit the unresolved detail from the current scope.",
+        reason="There is no concrete choice.", benefit="The work can proceed.",
+        trade_offs="A decision is needed later.",
+    )
+    saved = result.model_copy(update={"recommendations": [old]})
+    for reviews in ({}, {old.id: {
+        "state": "considered",
+        "accepted": {"recommendation": old.model_dump(), "gap": gap.model_dump()},
+    }}):
+        reviewed = reviewed_analysis(saved, reviews)
+        assert gap in reviewed.gaps
+        assert all(item.requirement_id != gap.id for item in reviewed.recommendations)
