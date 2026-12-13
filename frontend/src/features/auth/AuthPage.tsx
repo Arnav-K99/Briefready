@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
 import { FirebaseError } from 'firebase/app';
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword } from 'firebase/auth';
 import { Link, Navigate, Outlet, useLocation, useSearchParams } from 'react-router-dom';
@@ -48,6 +49,7 @@ export function RequireAuth() {
 export function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' }) {
   const { user, ready } = useAuth();
   const [searchParams] = useSearchParams();
+  const [showPassword, setShowPassword] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const signUp = mode === 'sign-up';
@@ -87,16 +89,23 @@ export function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' }) {
           </div>
           <div className="form-field">
             <label htmlFor="account-password">Password</label>
-            <input
-              id="account-password"
-              name="password"
-              type="password"
-              placeholder={signUp ? undefined : 'demo@123'}
-              autoComplete={signUp ? 'new-password' : 'current-password'}
-              required
-              minLength={signUp ? 6 : undefined}
-              aria-describedby={signUp ? 'password-help' : undefined}
-            />
+            <div className="account-password">
+              <input
+                id="account-password"
+                name="password"
+                type={showPassword ? 'text' : 'password'}
+                placeholder={signUp ? undefined : 'demo@123'}
+                autoComplete={signUp ? 'new-password' : 'current-password'}
+                required
+                minLength={signUp ? 6 : undefined}
+                aria-describedby={signUp ? 'password-help' : undefined}
+              />
+              <Button variant="quiet" className="account-password-toggle"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-controls="account-password" onClick={() => setShowPassword(!showPassword)}>
+                {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+              </Button>
+            </div>
             {signUp && <p id="password-help" className="text-muted text-sm">Use at least 6 characters.</p>}
           </div>
           {error && <p className="field-error" role="alert">{error}</p>}
