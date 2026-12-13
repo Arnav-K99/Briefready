@@ -2,7 +2,8 @@
 
 BriefReady helps freelancers and project teams turn an informal client request into a specification they can review and an approved Project Brief they can work from. It surfaces conflicting instructions early, asks the client for missing decisions, and keeps each confirmed requirement tied to the material that supports it.
 
-[Open the live app](https://briefready-arnav-k99.netlify.app/) · [Sign in](https://briefready-arnav-k99.netlify.app/sign-in) · [GitHub Actions](https://github.com/Arnav-K99/Briefready/actions/workflows/integration.yml)
+[Open the live app](https://briefready-arnav-k99.netlify.app/sign-in) · [GitHub Actions](https://github.com/Arnav-K99/Briefready/actions/workflows/integration.yml)
+
 
 ## Try it
 
