@@ -9,6 +9,7 @@ import { briefApi } from '../../api/briefs';
 import type { BriefAction } from '../../api/briefs';
 import type { Project } from '../../api/projects';
 import { Button } from '../../components/Button';
+import { showRound3Features } from '../../app/roundFeatures';
 import { firebaseAuth } from '../auth/firebase';
 import { DocumentContent, documentText } from './BriefDocument';
 import { BriefHistory } from './BriefHistory';
@@ -101,7 +102,7 @@ export default function BriefWorkspace({ project, user, run }: { project: Projec
         </header>
         <div className="brief-document-heading">
           <h2>{current.title}</h2>
-          <p>Project Brief · Version {current.version} · {labels[current.status]}</p>
+          <p>Project Brief · {showRound3Features && `Version ${current.version} · `}{labels[current.status]}</p>
           <p className="brief-message brief-screen-only" role="status">{copyStatus}</p>
           {change.isError && !historyOpen && <p className="field-error brief-screen-only" role="alert">{change.error.message}</p>}
         </div>
@@ -112,14 +113,14 @@ export default function BriefWorkspace({ project, user, run }: { project: Projec
         </Suspense> : <div className="brief-content"><DocumentContent node={current.content} /></div>}
       </article>
       <aside className="brief-aside brief-screen-only">
-        <section className="surface spec-panel">
+        {showRound3Features && <section className="surface spec-panel">
           <h3>Brief versions</h3>
           <p className="text-muted">Version {current.version} · {current.summary}</p>
           <Button className="mt-3" disabled={editing || busy} onClick={() => { change.reset(); setHistoryOpen(true); }}>Previous versions</Button>
-        </section>
+        </section>}
         <section className="surface spec-panel">
           <h3>{current.status === 'approved' ? 'Brief approved' : 'Review and approve'}</h3>
-          {current.status === 'approved' ? <p className="text-muted">This version is the approved baseline for the Dependency Graph and SRS.</p>
+          {current.status === 'approved' ? <p className="text-muted">{showRound3Features ? 'This version is the approved baseline for the Dependency Graph and SRS.' : 'This brief is approved.'}</p>
             : <p className="text-muted">Approve this version as the working project baseline.</p>}
           {!currentRun ? <div className="brief-approval-actions">
             {ready ? <Button disabled={busy} onClick={() => change.mutate({ kind: 'generate' })}>Generate from latest analysis</Button>
@@ -149,7 +150,7 @@ export default function BriefWorkspace({ project, user, run }: { project: Projec
           )}
         </section>
       </aside>
-      {historyOpen && <BriefHistory brief={current} user={user} onClose={() => setHistoryOpen(false)}
+      {showRound3Features && historyOpen && <BriefHistory brief={current} user={user} onClose={() => setHistoryOpen(false)}
         onRestore={(version) => change.mutate({ kind: 'restore', version: current.version, restore: version })}
         busy={change.isPending} error={change.isError ? change.error.message : null} />}
     </section>

@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, Printer } from 'lucide-react';
 import { Button } from '../../components/Button';
 import { SourcePreview } from '../intake/SourcePreview';
 import { SrsViewer } from '../srs/SrsWorkspace';
+import { showRound3Features } from '../../app/roundFeatures';
 import { demoLink, demoStages, graph, project, questions, requirements, srs } from './market';
 import type { DemoStage } from './market';
 
@@ -57,7 +58,7 @@ function StageContent({ stage }: { stage: DemoStage }) {
       </section>;
     case 'brief':
       return <article className="surface brief-document" aria-label="Project Brief">
-        <div className="brief-document-heading"><h2>Neighbourhood Market</h2><p>Project Brief · Version 2 · Sample approval</p></div>
+        <div className="brief-document-heading"><h2>Neighbourhood Market</h2><p>Project Brief · {showRound3Features && 'Version 2 · '}Sample approval</p></div>
         <BriefContent approved />
       </article>;
     case 'dependencies':

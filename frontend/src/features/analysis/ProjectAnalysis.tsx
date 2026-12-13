@@ -4,11 +4,12 @@ import type { User } from 'firebase/auth';
 import { CircleAlert, LoaderCircle } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { lazy, Suspense, useEffect, useRef } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { analysisApi, running } from '../../api/analysis';
 import type { AnalysisAction } from '../../api/analysis';
 import type { Project } from '../../api/projects';
 import { Button } from '../../components/Button';
+import { showRound3Features } from '../../app/roundFeatures';
 import { firebaseAuth } from '../auth/firebase';
 import { SourcePreview } from '../intake/SourcePreview';
 import { ConflictForm } from './ConflictCard';
@@ -30,7 +31,7 @@ const analysisStages = Object.keys(stageLabel) as Array<keyof typeof stageLabel>
 export function ProjectAnalysis({ project, user }: { project: Project; user: User }) {
   const queryClient = useQueryClient();
   const [search] = useSearchParams();
-  const brief = useBrief(user, project.id);
+  const brief = useBrief(user, showRound3Features ? project.id : undefined);
   const key = ['projects', user.uid, project.id, 'analysis'] as const;
   const lastSubmit = useRef<{ fingerprint: string; key: string }>(null);
   const latest = useQuery({
@@ -70,6 +71,7 @@ export function ProjectAnalysis({ project, user }: { project: Project; user: Use
   const run = latest.data;
   const view = search.get('view');
   if (view === 'dependencies' || view === 'srs') {
+    if (!showRound3Features) return <Navigate to="?view=brief" replace />;
     const name = view === 'srs' ? 'Software Requirements Specification' : 'Dependency Graph';
     const Workspace = view === 'srs' ? SrsWorkspace : DependencyWorkspace;
     const approved = brief.data;

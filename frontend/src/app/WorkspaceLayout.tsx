@@ -8,6 +8,7 @@ import type { Project } from '../api/projects';
 import { useAuth } from '../features/auth/AuthProvider';
 import { firebaseAuth } from '../features/auth/firebase';
 import { useBrief } from '../features/brief/useBrief';
+import { showRound3Features } from './roundFeatures';
 import { demoLink, demoPath, demoStages } from '../features/demo/market';
 import { useDraft } from '../features/intake/draft';
 
@@ -27,7 +28,7 @@ export function WorkspaceLayout() {
   const demoStage = demoStages.find(({ id }) => id === stage && search) ?? demoStages[0];
   const pageKey = inDemo ? demoLink(demoStage.id) : savedProjectId ? `${pathname}:${stage}` : pathname;
   const { user, ready } = useAuth();
-  const brief = useBrief(user, savedProjectId);
+  const brief = useBrief(user, showRound3Features ? savedProjectId : undefined);
   const { data: savedProject } = useQuery<Project>({
     queryKey: ['projects', user?.uid, savedProjectId],
     enabled: false,
@@ -110,7 +111,7 @@ export function WorkspaceLayout() {
               <Icon aria-hidden="true" />{title}
             </Link>
           ))}
-          {savedProjectId && brief.data?.status === 'approved' && (<>
+          {showRound3Features && savedProjectId && brief.data?.status === 'approved' && (<>
             <Link to={`${pathname}?view=dependencies`} aria-current={stage === 'dependencies' ? 'page' : undefined} className="nav-item">
               <GitFork aria-hidden="true" />Dependency Graph
             </Link>

@@ -1,10 +1,11 @@
+import { showRound3Features } from '../../app/roundFeatures';
 import type { DependencyGraph } from '../../api/dependencies';
 import type { Project } from '../../api/projects';
 import type { SrsDocument, SrsEntry } from '../../api/srs';
 import { samples } from '../intake/draft';
 
 export const demoPath = '/demo/market';
-export const demoStages = [
+const allDemoStages = [
   { id: 'request', title: 'Original request' },
   { id: 'clarification', title: 'Clarification' },
   { id: 'specification', title: 'Specification' },
@@ -16,7 +17,8 @@ export const demoStages = [
   { id: 'versions', title: 'Version history' },
 ] as const;
 
-export type DemoStage = typeof demoStages[number]['id'];
+export type DemoStage = typeof allDemoStages[number]['id'];
+export const demoStages = showRound3Features ? allDemoStages : allDemoStages.slice(0, 6);
 export const demoLink = (stage: DemoStage) => stage === 'request' ? demoPath : `${demoPath}?view=${stage}`;
 
 export const project: Project = {
