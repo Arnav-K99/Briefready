@@ -219,20 +219,21 @@
   .requirement-group { margin-top: 14px; }
   .requirement-group h4 { text-transform: capitalize; margin-bottom: 6px; }
   .requirement-card { border: 1px solid var(--divider); border-radius: var(--control-radius); margin-top: 6px; background: var(--field-surface); }
-  .spec-entry-trigger {
+  .requirement-card > summary {
     display: flex;
-    width: 100%;
     justify-content: space-between;
     flex-wrap: wrap;
-    gap: 8px 12px;
+    gap: 6px 12px;
     align-items: center;
     min-height: 56px;
-    padding: 12px 15px;
-    cursor: pointer;
-    text-align: start;
+    padding: 12px;
+    list-style: none;
     border-radius: inherit;
   }
-  .spec-entry-trigger:hover, .spec-entry-trigger:focus-visible { background: var(--status-surface, var(--canvas)); }
+  .requirement-card > summary::-webkit-details-marker { display: none; }
+  .requirement-card > summary:hover, .requirement-card > summary:focus-visible { background: var(--status-surface, var(--canvas)); }
+  .requirement-card[open] > summary { border-bottom: 1px solid var(--divider); }
+  .requirement-card[open] > summary .summary-labels svg { transform: rotate(180deg); }
   .spec-entry-actions { padding: 0 10px 6px; }
   .spec-popup {
     position: fixed;
