@@ -173,7 +173,7 @@ def test_unverified_optional_gap_does_not_block_the_specification():
     result, stages = invoke(UnsupportedGapModel())
     assert stages == ["extractor", "skeptic", "gap_finder", "recommendation"]
     assert result.requirements
-    assert [gap.decision for gap in result.gaps] == ["Acceptance criteria"]
+    assert {gap.decision for gap in result.gaps} == {"Acceptance criteria", "Target Audience", "Project Scope"}
     assert all(anchor.quote in REQUEST for anchor in result.evidence_locations)
 
 
@@ -358,18 +358,19 @@ def test_reanalysis_closes_only_a_decision_supported_by_the_saved_answer(confirm
         AnswerModel(), [Source(id="request", text=REQUEST), answer], progress,
         answered_questions={answer.id: old},
     ))
+    acceptance_gaps = [gap for gap in result.gaps if gap.kind == "acceptance"]
     if followup:
-        assert len(result.gaps) == 1
-        assert result.gaps[0].id != old.id
-        assert result.gaps[0].decision == "Required conformance report format"
+        assert len(acceptance_gaps) == 1
+        assert acceptance_gaps[0].id != old.id
+        assert acceptance_gaps[0].decision == "Required conformance report format"
     elif closes:
-        assert not result.gaps
+        assert not acceptance_gaps
     else:
-        assert len(result.gaps) == 1
-        assert result.gaps[0].id != old.id
-        assert result.gaps[0].status == "unclear"
-        assert result.gaps[0].follow_up.previous_statement == old.question
-        assert result.gaps[0].follow_up.answer.quote == answer_text
+        assert len(acceptance_gaps) == 1
+        assert acceptance_gaps[0].id != old.id
+        assert acceptance_gaps[0].status == "unclear"
+        assert acceptance_gaps[0].follow_up.previous_statement == old.question
+        assert acceptance_gaps[0].follow_up.answer.quote == answer_text
     assert any(item.status == "confirmed" and item.evidence.source_id == answer.id
                for item in result.requirements) is closes
 
@@ -433,11 +434,11 @@ def test_reanalysis_discovers_new_questions_only_from_new_client_evidence():
 
     sources = [Source(id="request", text=REQUEST), update]
     unchanged = asyncio.run(analyze(ExpandingModel(), sources, progress, previous=prior))
-    assert [gap.id for gap in unchanged.gaps] == [open_question.id]
+    assert [gap.id for gap in unchanged.gaps] == [gap.id for gap in prior.gaps]
     assert "Vendor directory analytics" not in {item.title for item in unchanged.requirements}
 
     revised = asyncio.run(analyze(ExpandingModel(), sources, progress, previous=prior, new_source_ids={update.id}))
-    assert {gap.decision for gap in revised.gaps} == {"Accessibility target", "Supplier portal URL"}
+    assert {gap.decision for gap in revised.gaps} == {"Accessibility target", "Supplier portal URL", "Target Audience", "Project Scope"}
 
 
 def test_accepted_recommendation_is_preserved_when_analysis_renames_the_requirement():
@@ -487,3 +488,39 @@ def test_missing_food_shop_decisions_have_actionable_suggestions_on_saved_result
         "Use an owner-managed catalog", "Use hosted checkout", "Let the owner configure fulfillment",
     ]
     assert reviewed.gaps == gaps
+
+def test_required_topics_stop_appearing_when_confirmed():
+    from app.brief.document import generate_document
+
+    request = Source(
+        id="request",
+        text=REQUEST + " The audience is independent vendors. Scope is listings only, with no checkout.",
+    )
+
+    class DefinedTopics(ScriptedModel):
+        async def complete(self, system, payload):
+            result = json.loads(await super().complete(system, payload))
+            if "BriefReady's Extractor" in system:
+                for kind, title, quote in (
+                    ("audience", "Target Audience", "The audience is independent vendors."),
+                    ("scope", "Project Scope", "Scope is listings only, with no checkout."),
+                ):
+                    result["requirements"].append(result["requirements"][0] | {
+                        "kind": kind, "title": title, "description": quote,
+                        "evidence": {"source_id": request.id, "quote": quote},
+                    })
+            return json.dumps(result)
+
+    async def progress(_stage):
+        pass
+
+    result = asyncio.run(analyze(DefinedTopics(), [request], progress))
+    assert not {"audience", "scope"} & {gap.kind for gap in result.gaps}
+    document = generate_document(result)
+    for title, expected in (
+        ("Target Audience", "The audience is independent vendors."),
+        ("Project Scope", "Scope is listings only, with no checkout."),
+    ):
+        index = next(i for i, node in enumerate(document.content)
+                     if node.type == "heading" and node.content[0].text == title)
+        assert document.content[index + 1].content[0].text == expected

@@ -9,3 +9,5 @@ Sources named update-N are later client updates in chronological order. A defini
 When the client spells out an explicit dependency between named features, preserve the complete clause as a requirement or sub-feature quotation where it supports that item. Use the client's feature names when they are concise and unambiguous. Do not infer dependencies from proximity or a bullet list's order.
 
 For downstream SRS generation, use interface for an explicitly named external system or integration contract, assumption for a presumption the client actually states, and acceptance for a stated acceptance criterion. Do not derive interface details, assumptions, numerical service targets, or acceptance commitments the client did not state.
+
+Use audience for an explicitly identified target user group. Use scope for explicit boundaries of the work, including what is included or excluded. A confirmed answer to the Target Audience or Project Scope question must use the corresponding kind and cite the answer. Preserve separate feature requirements when the same answer names individual features.

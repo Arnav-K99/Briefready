@@ -79,6 +79,9 @@ async def find_gaps(model: Model, sources: list[Source], requirements: list[Requ
     decision_ids: dict[str, set[str]] = {}
     for key, question in known_questions.items():
         decision_ids.setdefault(normalized(question.decision), set()).add(key)
+    required_kinds = {"audience", "scope"}
+    required_ids = {question.kind: key for key, question in known_questions.items()
+                    if question.kind in required_kinds and not question.follow_up}
     requirement_sources = {item.id: item.evidence.source_id for item in requirements}
     source_text = {source.id: source.text for source in sources}
     existing_followups = {
@@ -109,7 +112,7 @@ async def find_gaps(model: Model, sources: list[Source], requirements: list[Requ
         key = (
             item.previous_question_id if item.previous_question_id in known_questions
             else by_wording.get(normalized(item.question)) or by_decision.get((item.kind, decision))
-            or (next(iter(matches)) if len(matches) == 1 else None)
+            or (next(iter(matches)) if len(matches) == 1 else None) or required_ids.get(item.kind)
         )
         gap_id = key or stable_id("GAP", item.kind, item.decision.casefold())
         if key in existing_followups and key in prior and prior[key][0] not in new_source_ids:
@@ -173,6 +176,27 @@ async def find_gaps(model: Model, sources: list[Source], requirements: list[Requ
             gaps.append(gap.model_copy(update={
                 "related_requirement_ids": [ref for ref in gap.related_requirement_ids if ref in requirement_ids],
             }))
+    required_topics = (
+        ("audience", "Target Audience", "Who is the intended audience for this project?",
+         "The client needs to identify who will use the project."),
+        ("scope", "Project Scope", "What is in scope for this project, and what should be left out?",
+         "The client needs to define the boundaries of the requested work."),
+    )
+    confirmed_kinds = {item.kind for item in requirements if item.status == "confirmed"}
+    for kind, decision, question, reason in required_topics:
+        if (kind in confirmed_kinds or required_ids.get(kind) in resolved
+                or any(gap.kind == kind for gap in gaps)):
+            continue
+        gap_id = required_ids.get(kind) or stable_id("GAP", kind, decision.casefold())
+        if gap_id in resolved:
+            continue
+        candidate = Gap(id=gap_id, kind=kind, decision=decision, status="missing",
+                        related_requirement_ids=[], priority="high", question=question,
+                        reason=reason, evidence=None)
+        if gap_id in prior:
+            source_id, original = prior[gap_id]
+            candidate = follow_up(original, candidate, source_id)
+        gaps.append(candidate)
     return sorted(gaps, key=lambda gap: ("high", "medium", "low").index(gap.priority))
 
 

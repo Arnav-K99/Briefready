@@ -63,7 +63,8 @@ def test_specification_revisions_persistence_and_conflicting_responses(monkeypat
         assert vague["analysis"]["requirements"][0]["status"] == "unclear"
         assert rerun(vague)["status"] == "analysis_completed"
         vague_result = get()
-        current_questions = [item for item in vague_result["questions"] if item["current"]]
+        current_questions = [item for item in vague_result["questions"]
+                             if item["current"] and item["question"]["kind"] == "acceptance"]
         assert len(current_questions) == 1
         followup = current_questions[0]
         assert followup["question"]["id"] != qid
@@ -83,13 +84,13 @@ def test_specification_revisions_persistence_and_conflicting_responses(monkeypat
         assert any(item["evidence"]["quote"] == ANSWER and item["status"] == "confirmed"
                    for item in confirmed["result"]["requirements"])
         archived = get()
-        assert all(not item["current"] for item in archived["questions"])
+        assert all(not item["current"] for item in archived["questions"] if item["question"]["kind"] == "acceptance")
         assert any(item["answer"] == ANSWER for item in archived["questions"])
 
         removed = edit(archived, "client-responses", {
             "responses": [{"question_id": key, "answer": None} for key in (qid, followup_id)],
         }).json()
-        assert removed["questions"] == []
+        assert not any(item["question"]["kind"] == "acceptance" for item in removed["questions"])
         assert rerun(removed)["status"] == "analysis_completed"
         assert get()["questions"][0]["answer"] is None
         blocked = rerun(answer(CONFLICTING, get()))

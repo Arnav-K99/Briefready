@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 Short = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
 Note = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=800)]
 Priority = Literal["high", "medium", "low"]
-Kind = Literal["goal", "audience", "page", "functional", "non_functional", "deliverable",
+Kind = Literal["goal", "audience", "scope", "page", "functional", "non_functional", "deliverable",
                "constraint", "deadline", "responsibility", "acceptance", "interface", "assumption", "other"]
 Category = Literal["functional", "scope", "deadline", "responsibility", "data_privacy",
                    "performance_availability"]

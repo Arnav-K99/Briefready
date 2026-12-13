@@ -10,3 +10,5 @@ When an answer establishes a concrete part of a broader question, keep that part
 On a later round, review the previous open questions. Reuse their IDs through previous_question_id when the decision is still open. Raise a new question only if a source in new_source_ids creates a concrete blocker. Link its exact evidence or the affected requirement from that new source.
 
 When the reviewed requirements include a confirmed launch deliverable or confirmed launch acceptance criteria, use those decisions. A deployed URL is a concrete deliverable. A concise list of required flows is a concrete acceptance decision. Do not reopen either question because the client did not adopt every example or optional detail.
+
+Target Audience and Project Scope are required decisions. Use kind audience for the intended users and scope for the work boundaries. Keep one question for each unresolved topic and reuse earlier answers and question IDs.

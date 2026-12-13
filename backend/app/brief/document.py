@@ -103,7 +103,7 @@ def generate_document(analysis: Analysis) -> Node:
         ("Project Overview", select("goal") or select("other")),
         ("Project Objective", select("goal")),
         ("Target Audience", select("audience")),
-        ("Project Scope", select("constraint", "page")),
+        ("Project Scope", select("scope", "constraint", "page")),
         ("Required Pages and Features", pages),
         ("Functional Expectations", select("functional")),
         ("Non-functional Expectations", select("non_functional")),
