@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { signOut } from 'firebase/auth';
 import { Link, NavLink, Outlet, useLocation, useMatches, useNavigationType } from 'react-router-dom';
-import { ClipboardList, FileText, FolderOpen, GitFork, MessagesSquare, Plus, Reply } from 'lucide-react';
+import { ClipboardList, FileText, FolderOpen, GitFork, LogOut, MessagesSquare, Plus, Reply } from 'lucide-react';
 import { Button } from '../components/Button';
 import type { Project } from '../api/projects';
 import { useAuth } from '../features/auth/AuthProvider';
@@ -10,8 +10,6 @@ import { firebaseAuth } from '../features/auth/firebase';
 import { useBrief } from '../features/brief/useBrief';
 import { demoLink, demoPath, demoStages } from '../features/demo/market';
 import { useDraft } from '../features/intake/draft';
-
-const savedDateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
 const projectStages = [
   { title: 'Specification', view: 'specification', Icon: ClipboardList },
@@ -121,32 +119,26 @@ export function WorkspaceLayout() {
             </Link>
           </>)}
         </nav>
-        <p className="sidebar-note">{inDemo ? 'This walkthrough uses prepared sample results.' : 'Drafts reset when you refresh or close this tab.'}</p>
+        <div className="sidebar-footer">
+          {user && <>
+            <Button variant="quiet" className="sidebar-signout" onClick={() => void leaveAccount()} disabled={leaving}>
+              <LogOut size={17} aria-hidden="true" />{leaving ? 'Signing out…' : 'Sign out'}
+            </Button>
+            {signOutError && <p role="alert">{signOutError}</p>}
+          </>}
+          <p className="sidebar-note">{inDemo ? 'This walkthrough uses prepared sample results.' : 'Drafts reset when you refresh or close this tab.'}</p>
+        </div>
       </aside>
       <div className="min-w-0">
-        <header className="topbar">
-          {savedProjectId ? (
-            <div className="topbar-project">
-              <h1 className="topbar-title" id="project-title">{pageTitle}</h1>
-              {savedProject && (
-                <time className="topbar-date" dateTime={savedProject.created_at}>
-                  Saved {savedDateFormat.format(new Date(savedProject.created_at))}
-                </time>
-              )}
-            </div>
-          ) : <span className="topbar-title">{pageTitle}</span>}
+        {!savedProjectId && <header className="topbar">
+          <span className="topbar-title">{pageTitle}</span>
           <div className="account-controls">
             {(inDemo || sample || !user) && <span className="mode">{inDemo || sample ? 'Demo Data' : 'Local workspace'}</span>}
-            {ready && (user ? (
-              <Button variant="quiet" onClick={() => void leaveAccount()} disabled={leaving}>
-                {leaving ? 'Signing out…' : 'Sign out'}
-              </Button>
-            ) : <Link to="/sign-in" className="button button--quiet">Sign in</Link>)}
+            {ready && !user && <Link to="/sign-in" className="button button--quiet">Sign in</Link>}
           </div>
-          {signOutError && <p className="field-error" role="alert">{signOutError}</p>}
-        </header>
+        </header>}
         <main id="main-content" className="page" ref={mainRef} tabIndex={-1}
-          aria-labelledby={savedProjectId ? 'project-title' : undefined}><Outlet /></main>
+          aria-label={savedProjectId ? pageTitle : undefined}><Outlet /></main>
       </div>
     </div>
   );

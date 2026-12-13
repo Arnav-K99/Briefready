@@ -27,6 +27,9 @@
   .wordmark { width: fit-content; min-height: var(--minimum-control); display: flex; align-items: center; gap: 11px; color: var(--action-text); font-weight: 750; font-size: 21px; letter-spacing: -.045em; }
   .wordmark-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: var(--linen); color: var(--action); font: 700 22px/1 var(--font-editorial); }
   .workspace-card, .sidebar-note, .upcoming { display: none; }
+  .sidebar-footer { margin-top: 10px; }
+  .sidebar-footer .sidebar-signout { justify-content: flex-start; color: var(--action-text); }
+  .sidebar-footer .sidebar-signout:hover { background: var(--forest-deep); }
   .workflow { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
   .nav-item { min-height: var(--minimum-control); padding: 8px 12px; display: flex; align-items: center; gap: 10px; border-radius: var(--control-radius); font-size: 13px; font-weight: 600; }
   .nav-item svg { width: 17px; height: 17px; flex: none; }
@@ -35,9 +38,6 @@
 
   .topbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; padding: 12px 16px; min-height: 56px; border-bottom: 1px solid var(--divider); background: var(--surface); font-size: 12px; }
   .topbar-title { min-inline-size: 0; overflow-wrap: anywhere; color: var(--text-main); font-weight: 700; }
-  .topbar-project { min-inline-size: 0; }
-  .topbar-project .topbar-title { font-size: clamp(1.5rem, 2.6vw, 2rem); }
-  .topbar-date { display: block; margin-top: 3px; color: var(--text-secondary); }
   .mode { flex: none; border: 1px solid var(--divider); color: var(--text-muted); border-radius: 20px; padding: 4px 10px; font-size: 11px; font-weight: 650; }
   .page { width: min(100%, var(--content-max)); margin-inline: auto; padding: 30px 16px 48px; }
   .page:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -4px; }
@@ -99,7 +99,8 @@
   .workflow, .upcoming { display: grid; gap: 4px; }
   .workflow { margin-top: 0; }
   .future-item { font-weight: 500; }
-  .sidebar-note { display: block; margin-top: auto; padding: 14px 8px 0; border-top: 1px solid rgb(255 255 255 / 20%); font-size: 12px; }
+  .sidebar-footer { margin-top: auto; padding-top: 12px; }
+  .sidebar-note { display: block; margin-top: 8px; padding: 14px 8px 0; border-top: 1px solid rgb(255 255 255 / 20%); font-size: 12px; }
   .topbar { min-height: 66px; padding-inline: 34px; }
   .page { padding: 36px 34px 54px; }
   .desktop-break { display: initial; }

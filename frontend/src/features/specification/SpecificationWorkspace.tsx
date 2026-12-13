@@ -29,7 +29,7 @@ export default function SpecificationWorkspace({ project, user, run, refresh }: 
   });
 
   async function updateCache(next: Specification) {
-    await queryClient.cancelQueries({ queryKey: key, exact: true });
+    await queryClient.cancelQueries({ queryKey: key, exact: true }, { revert: false });
     if (firebaseAuth?.currentUser?.uid === user.uid) queryClient.setQueryData(key, next);
   }
 
@@ -62,10 +62,6 @@ export default function SpecificationWorkspace({ project, user, run, refresh }: 
     </section>
   );
   const data = spec.data;
-  const pendingChange = mutation.isPending ? mutation.variables.change : undefined;
-  const visible = pendingChange?.kind === 'deliverable'
-    ? { ...data, completed: { ...data.completed, [pendingChange.deliverable_id]: pendingChange.completed } }
-    : data;
   async function editResponses(responses: Extract<Change, { kind: 'responses' }>['responses'], rerun: boolean) {
     await mutation.mutateAsync({ spec: data, change: responses.length ? { kind: 'responses', responses } : undefined, rerun });
   }
@@ -82,7 +78,7 @@ export default function SpecificationWorkspace({ project, user, run, refresh }: 
           canRerunWithoutAnswers={data.applied_response_count > 0}
           onSave={(edits) => editResponses(edits, false)} onRerun={(edits) => editResponses(edits, true)} />
         : <>
-          <SpecificationPanel spec={visible} project={project} busy={mutation.isPending} copy={copy}
+          <SpecificationPanel spec={data} project={project} busy={mutation.isPending} copy={copy}
             onEdit={(change) => mutation.mutate({ spec: data, change })}
             onRerun={() => mutation.mutate({ spec: data, rerun: true })} />
           <details className="surface spec-source">

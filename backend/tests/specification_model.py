@@ -11,8 +11,9 @@ CONFLICTING = "Never build a vendor directory."
 
 
 class SpecificationModel(ScriptedModel):
-    def __init__(self):
+    def __init__(self, *, functional_listing=False):
         super().__init__()
+        self.functional_listing = functional_listing
         self.phase4 = ClarificationModel()
 
     async def complete(self, system, payload):
@@ -40,6 +41,8 @@ class SpecificationModel(ScriptedModel):
         incompatible = next((item for item in responses if item["text"] == CONFLICTING), None)
         output = json.loads(await super().complete(system, payload))
         if "BriefReady's Extractor" in system:
+            if self.functional_listing:
+                output["requirements"][0]["kind"] = "functional"
             output["requirements"].append({
                 "title": "Contact page", "description": "Include a contact page.", "kind": "page",
                 "status": "confirmed", "criticality": "low", "sub_features": [],

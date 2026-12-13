@@ -23,9 +23,9 @@ for (const width of [375, 1440]) {
     await page.getByRole('checkbox', { name: /Send the client/ }).check();
     await page.getByRole('button', { name: 'Start analysis' }).click();
     await expect(page.getByRole('heading', { name: 'Specification', exact: true })).toBeVisible();
-    await expect(page.locator('.topbar-title')).toHaveText('Vendor project');
-    await expect(page.getByRole('heading', { name: 'Vendor project', exact: true })).toHaveCount(1);
-    await expect(page.locator('.topbar time')).toHaveText(/^Saved /);
+    await expect(page.getByRole('main', { name: 'Vendor project' })).toBeVisible();
+    await expect(page.locator('.topbar')).toHaveCount(0);
+    await expect(page.locator('.sidebar').getByRole('button', { name: 'Sign out' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     const grid = page.locator('.spec-grid');
     const columns = await grid.evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(' ').map(parseFloat));
@@ -57,20 +57,21 @@ for (const width of [375, 1440]) {
     await confirmedListing.locator('summary').click();
     await expect(confirmedListing.getByRole('button', { name: 'Reject', exact: true })).toHaveCount(0);
     await expect(missingCard).toHaveCount(0);
-    const reanalysis = page.waitForResponse((response) =>
-      response.url().endsWith('/client-responses/reanalyze') && response.request().method() === 'POST');
-    await page.getByRole('button', { name: 'Re-analyse specification' }).click();
-    expect((await reanalysis).status()).toBe(202);
-    await expect(page.getByRole('heading', { name: 'Keyboard accessibility review' })).toBeHidden();
     const checklist = page.getByRole('region', { name: 'Deliverables checklist' });
     await expect(checklist.getByRole('checkbox')).toHaveCount(0);
     await expect(checklist.getByRole('listitem')).toContainText(['Vendor listing']);
     await checklist.getByRole('button', { name: 'Copy checklist' }).click();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('- Vendor listing');
+    const reanalysis = page.waitForResponse((response) =>
+      response.url().endsWith('/client-responses/reanalyze') && response.request().method() === 'POST');
+    await page.getByRole('button', { name: 'Re-analyse specification' }).click();
+    expect((await reanalysis).status()).toBe(202);
+    await expect(page.getByRole('heading', { name: 'Keyboard accessibility review' })).toBeHidden();
+
 
     await nav.getByRole('link', { name: 'Client questions' }).click();
     await expect(page.getByRole('heading', { name: 'Client questions' })).toBeVisible();
-    await expect(page.locator('.topbar-title')).toHaveText('Vendor project');
+    await expect(page.getByRole('main', { name: 'Vendor project' })).toBeVisible();
     await page.getByRole('button', { name: 'Copy all questions' }).click();
     await expect(page.getByRole('status')).toContainText('Client questions copied.');
     expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('What criteria define an accessible listing?');

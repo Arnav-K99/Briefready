@@ -191,10 +191,12 @@ export function SpecificationPanel({ spec, project, busy, onEdit, onRerun, copy 
                 <CopyIcon size={17} aria-hidden="true" />
               </Button>}
             </div>
-            {features.length === 0 ? <p className="text-muted">No confirmed functional features yet.</p> :
-              <ul className="deliverable-group">
-                {features.map((item) => <li className="deliverable-item" key={item.id}>{item.title}</li>)}
-              </ul>}
+            <div aria-live="polite">
+              {features.length === 0 ? <p className="text-muted">No confirmed functional features yet.</p> :
+                <ul className="deliverable-group">
+                  {features.map((item) => <li className="deliverable-item" key={item.id}>{item.title}</li>)}
+                </ul>}
+            </div>
           </section>
           <section className="surface spec-panel" aria-labelledby="intelligence-title">
             <div className="spec-panel-heading"><h3 id="intelligence-title">Requirement intelligence</h3></div>

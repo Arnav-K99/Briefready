@@ -97,3 +97,29 @@ def test_specification_revisions_persistence_and_conflicting_responses(monkeypat
         assert blocked["result"]["requirements"] == []
         assert blocked["result"]["contradictions"][0]["second"]["quote"] == CONFLICTING
         assert client.get(get_spec, headers=owner).status_code == 409
+
+
+def test_accepting_functional_recommendation_confirms_it_in_save_response():
+    with TestClient(create_app(SpecificationModel(functional_listing=True))) as client:
+        owner = authorization(register())
+        project = post_project(client, owner, PROJECT_REQUEST)
+        consent = {"project_id": project, "allow_external_processing": True}
+        run = client.post("/api/v1/analyze", headers=owner, json=consent).json()
+        wait_for_run(client, owner, run["id"])
+        spec = client.get(f"/api/v1/specification/{project}", headers=owner).json()
+        feature = next(item for item in spec["analysis"]["requirements"] if item["kind"] == "functional")
+        assert feature["status"] == "unclear"
+        tip = next(item for item in spec["analysis"]["recommendations"] if item["requirement_id"] == feature["id"])
+        response = client.patch("/api/v1/specification/recommendations", headers=owner, json={
+            "project_id": project,
+            "run_id": spec["run_id"],
+            "revision": spec["revision"],
+            "recommendation_id": tip["id"],
+            "state": "considered",
+            "modification": None,
+        })
+        assert response.status_code == 200, response.text
+        saved = response.json()
+        assert saved["run_id"] == spec["run_id"]
+        assert any(item["id"] == feature["id"] and item["kind"] == "functional" and item["status"] == "confirmed"
+                   for item in saved["analysis"]["requirements"])
