@@ -5,6 +5,7 @@
 
 [build.environment]
   NODE_VERSION = "22"
+  VITE_SIGN_IN_START = "true"
 
 [[redirects]]
   from = "/*"

@@ -1,10 +1,11 @@
-import { createBrowserRouter, Link, useRouteError } from 'react-router-dom';
+import { createBrowserRouter, Link, Navigate, useRouteError } from 'react-router-dom';
 import { Button } from '../components/Button';
 import { useDraft } from '../features/intake/draft';
 import { WorkspaceLayout } from './WorkspaceLayout';
 import { Intake } from '../features/intake/Intake';
 import { RequestReview } from '../features/intake/RequestReview';
 import { AuthPage, RequireAuth } from '../features/auth/AuthPage';
+import { useAuth } from '../features/auth/AuthProvider';
 import { Projects, SavedProject } from '../features/projects/Projects';
 
 function WorkspaceError() {
@@ -28,12 +29,22 @@ function WorkspaceError() {
   );
 }
 
+function WorkspaceStart() {
+  const { user, ready } = useAuth();
+  if (!ready) return <p role="status">Checking your session…</p>;
+  return user ? <Intake /> : <Navigate to="/sign-in" replace />;
+}
+
 export const router = createBrowserRouter([
   {
     element: <WorkspaceLayout />,
     errorElement: <WorkspaceError />,
     children: [
-      { index: true, element: <Intake />, handle: { title: 'New project' } },
+      {
+        index: true,
+        element: import.meta.env.VITE_SIGN_IN_START === 'true' ? <WorkspaceStart /> : <Intake />,
+        handle: { title: 'New project' },
+      },
       { path: 'demo/market', lazy: async () => ({
         Component: (await import('../features/demo/MarketDemo')).MarketDemo,
       }), handle: { title: 'Neighbourhood Market demo' } },
