@@ -83,7 +83,7 @@ export function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' }) {
         <form className="surface account-form" onSubmit={submit}>
           <div className="form-field">
             <label htmlFor="account-email">Email address</label>
-            <input id="account-email" name="email" type="email" autoComplete="username" required />
+            <input id="account-email" name="email" type="email" autoComplete="username" placeholder={signUp ? undefined : 'demo@gmail.com'} required />
           </div>
           <div className="form-field">
             <label htmlFor="account-password">Password</label>
@@ -91,6 +91,7 @@ export function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' }) {
               id="account-password"
               name="password"
               type="password"
+              placeholder={signUp ? undefined : 'demo@123'}
               autoComplete={signUp ? 'new-password' : 'current-password'}
               required
               minLength={signUp ? 6 : undefined}
