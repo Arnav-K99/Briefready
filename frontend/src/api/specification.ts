@@ -7,7 +7,7 @@ export type Status = 'confirmed' | 'unclear' | 'missing';
 export type Evidence = { source_id: string; quote: string };
 export type Requirement = {
   id: string; title: string; description: string; status: Exclude<Status, 'missing'>; criticality: Priority;
-  evidence: Evidence; sub_features: { title: string; evidence: Evidence }[];
+  kind?: string; evidence: Evidence; sub_features: { title: string; evidence: Evidence }[];
 };
 export type Question = {
   id: string; decision: string; status: 'unclear' | 'missing'; priority: Priority; question: string;

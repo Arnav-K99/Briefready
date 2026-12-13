@@ -97,6 +97,8 @@ def generate_document(analysis: Analysis) -> Node:
         *(item.title for item in analysis.requirements if item.status == "unclear"),
         *(item.decision for item in analysis.gaps),
     ]))
+    checklist_title = "Deliverables Checklist"
+    checklist = [item.title for item in confirmed if item.kind == "functional"]
     sections = [
         ("Project Overview", select("goal") or select("other")),
         ("Project Objective", select("goal")),
@@ -107,6 +109,7 @@ def generate_document(analysis: Analysis) -> Node:
         ("Non-functional Expectations", select("non_functional")),
         ("Content Responsibilities", select("responsibility")),
         ("Deliverables", [item.name for item in analysis.deliverables if item.status == "confirmed"]),
+        (checklist_title, checklist),
         ("Deadline and Milestones", select("deadline")),
         ("Definition of Done", select("acceptance")),
         ("Unresolved Decisions", [f"{name} — To be confirmed" for name in unresolved]),
@@ -114,10 +117,11 @@ def generate_document(analysis: Analysis) -> Node:
     content = []
     for title, values in sections:
         content.append(Node(type="heading", attrs={"level": 2}, content=[text_node(title)]))
-        if len(values) > 1:
+        if values and (len(values) > 1 or title == checklist_title):
             content.append(Node(type="bulletList", content=[
                 Node(type="listItem", content=[paragraph(value)]) for value in values
             ]))
         else:
-            content.append(paragraph(values[0] if values else "To be confirmed"))
+            empty = "No confirmed functional features yet." if title == checklist_title else "To be confirmed"
+            content.append(paragraph(values[0] if values else empty))
     return validate_document(Node(type="doc", content=content))

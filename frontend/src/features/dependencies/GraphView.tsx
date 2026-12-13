@@ -14,7 +14,6 @@ function FeatureNode({ data, sourcePosition, targetPosition }: NodeProps<FlowNod
       <Handle position={targetPosition!} type="target" isConnectable={false} />
       <span>{entry.kind === 'requirement' ? 'Requirement' : 'Sub-feature'}</span>
       <strong title={entry.title}>{entry.title}</strong>
-      <code>{entry.requirement_id}</code>
       <Handle position={sourcePosition!} type="source" isConnectable={false} />
     </>
   );
@@ -42,7 +41,7 @@ function Details({ item, graph, project }: { item: GraphNode | null; graph: Depe
   return (
     <>
       <h4>{item.title}</h4>
-      <p className="graph-id">{item.kind === 'requirement' ? 'Requirement' : 'Parent requirement'} <code>{item.requirement_id}</code></p>
+      <p className="graph-id">{item.kind === 'requirement' ? 'Requirement' : 'Sub-feature'}</p>
       <Evidence evidence={item.evidence} project={project} />
       <h4 className="mt-4">Relationships</h4>
       {related.length === 0 && <p className="text-muted">No supported relationships for this node.</p>}
@@ -71,7 +70,7 @@ function PrintGraph({ graph, project }: { graph: DependencyGraph; project: Proje
       <h2>Requirements and sub-features</h2>
       {graph.nodes.length === 0 && <p>No confirmed requirements in this version.</p>}
       <ul>{graph.nodes.map((item) => <li key={item.id}>
-        <strong>{item.title}</strong> · {item.kind === 'requirement' ? 'Requirement' : 'Sub-feature of'} {item.requirement_id}
+        <strong>{item.title}</strong> · {item.kind === 'requirement' ? 'Requirement' : 'Sub-feature'}
         <Evidence evidence={item.evidence} project={project} />
       </li>)}</ul>
       <h2>Relationships</h2>

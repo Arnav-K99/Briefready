@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { signOut } from 'firebase/auth';
-import { Link, NavLink, Outlet, useLocation, useMatches } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useMatches, useNavigationType } from 'react-router-dom';
 import { ClipboardList, FileText, FolderOpen, GitFork, MessagesSquare, Plus, Reply } from 'lucide-react';
 import { Button } from '../components/Button';
 import type { Project } from '../api/projects';
@@ -21,12 +21,13 @@ const projectStages = [
 ];
 
 export function WorkspaceLayout() {
-  const { pathname, search } = useLocation();
+  const { pathname, search, hash } = useLocation();
+  const navigationType = useNavigationType();
   const savedProjectId = /^\/projects\/([a-f0-9]{32})$/.exec(pathname)?.[1];
   const stage = new URLSearchParams(search).get('view') ?? 'specification';
   const inDemo = pathname === demoPath;
   const demoStage = demoStages.find(({ id }) => id === stage && search) ?? demoStages[0];
-  const pageKey = inDemo ? demoLink(demoStage.id) : pathname;
+  const pageKey = inDemo ? demoLink(demoStage.id) : savedProjectId ? `${pathname}:${stage}` : pathname;
   const { user, ready } = useAuth();
   const brief = useBrief(user, savedProjectId);
   const { data: savedProject } = useQuery<Project>({
@@ -63,11 +64,13 @@ export function WorkspaceLayout() {
   useEffect(() => {
     document.title = `${pageTitle} | BriefReady`;
     if (previousPath.current !== pageKey) {
-      mainRef.current?.focus();
-      window.scrollTo(0, 0);
       previousPath.current = pageKey;
+      if (!hash && navigationType !== 'POP') {
+        mainRef.current?.focus({ preventScroll: true });
+        window.scrollTo(0, 0);
+      }
     }
-  }, [pageTitle, pageKey]);
+  }, [pageTitle, pageKey, hash, navigationType]);
 
   useEffect(() => {
     if (!hasDraft) return;

@@ -1,12 +1,12 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, ChevronDown, CircleCheck, CircleHelp, CircleMinus, ClipboardList, Copy as CopyIcon, RefreshCw } from 'lucide-react';
+import { ArrowRight, ChevronDown, CircleCheck, CircleHelp, CircleMinus, Copy as CopyIcon, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { analysisProviderName } from '../../api/analysis';
 import type { Project } from '../../api/projects';
 import type { Change, Evidence, Priority, Recommendation, Review, Specification, Status } from '../../api/specification';
 import { Button } from '../../components/Button';
 import type { Copy } from './copy';
-import { formatChecklist, formatRecommendation, formatRequirement, formatRequirements, formatSpecification } from './copy';
+import { checklistFeatures, formatChecklist, formatRecommendation, formatRequirement, formatRequirements, formatSpecification } from './copy';
 import { RecommendationCard } from './RecommendationCard';
 
 const byStatus: Status[] = ['confirmed', 'unclear', 'missing'];
@@ -48,7 +48,8 @@ export function SpecificationPanel({ spec, project, busy, onEdit, onRerun, copy 
   spec: Specification; project: Project; busy: boolean; onEdit: (change: Change) => void;
   onRerun: () => void; copy: Copy;
 }) {
-  const { requirements, issues, deliverables, resolutions, recommendations } = spec.analysis;
+  const { requirements, issues, resolutions, recommendations } = spec.analysis;
+  const features = checklistFeatures(spec);
   const suggestedTargets = new Set(recommendations.map((item) => item.requirement_id));
   const ambiguityCount = issues.filter((issue) => issue.issue_type === 'ambiguity').length;
   const questions = spec.questions.filter((item) => item.current);
@@ -71,25 +72,25 @@ export function SpecificationPanel({ spec, project, busy, onEdit, onRerun, copy 
   const available = requirements.length > 0 || questions.length > 0;
   return (
     <>
-      <div className="spec-heading">
-        <div><h2>Project specification</h2><p>Review the scope and the decisions that still need client input.</p></div>
+      <div className="spec-heading spec-compact-heading">
+        <h2>Specification</h2>
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => copy(formatSpecification(spec), 'Specification')}><CopyIcon size={16} aria-hidden="true" />Copy specification</Button>
-          <Button disabled={busy} onClick={onRerun} aria-describedby="spec-processing-note">
-            <RefreshCw size={16} aria-hidden="true" />Re-analyse specification
+          <Button aria-label="Copy specification" onClick={() => copy(formatSpecification(spec), 'Specification')}><CopyIcon size={16} aria-hidden="true" />Copy</Button>
+          <Button disabled={busy} aria-label="Re-analyse specification" onClick={onRerun} aria-describedby="spec-processing-note">
+            <RefreshCw size={16} aria-hidden="true" />Re-analyse
           </Button>
-          <Link className="button button--primary" to="?view=brief">Continue to Project Brief<ArrowRight size={16} aria-hidden="true" /></Link>
+          <Link className="button button--primary" to="?view=brief">Project Brief<ArrowRight size={16} aria-hidden="true" /></Link>
         </div>
-        <p id="spec-processing-note">Re-analysis sends the request and saved client responses to {analysisProviderName}.</p>
+        <p id="spec-processing-note">Re-analysis shares the request and answers with {analysisProviderName}.</p>
       </div>
-      <div className="spec-status-overview" role="group" aria-label="Filter requirements by status">
+      <div className="spec-status-overview spec-compact-filters" role="group" aria-label="Filter requirements by status">
         {groups.map(({ status, count }) => {
-          const { title, description, Icon } = statusDetails[status];
+          const { title, Icon } = statusDetails[status];
           return <button className="spec-status-filter" type="button" data-status={status} key={status}
             aria-pressed={filter === status} aria-controls="requirements-list"
             onClick={() => setFilter(filter === status ? null : status)}>
             <span className="spec-status-symbol"><Icon size={19} aria-hidden="true" /></span>
-            <span className="spec-status-copy"><strong>{title}</strong><span>{description}</span></span>
+            <span className="spec-status-copy"><strong>{title}</strong></span>
             <span className="spec-status-count" aria-label={`${count} items`}>{count}</span>
           </button>;
         })}
@@ -115,43 +116,45 @@ export function SpecificationPanel({ spec, project, busy, onEdit, onRerun, copy 
                     <details className="requirement-card" data-status={status} key={item.id}>
                       <summary>
                         <span className="requirement-summary">
-                          <code>{item.id}</code><strong>{item.title}</strong>
+                          <strong>{item.title}</strong>
                           {item.sub_features.length > 0 && <span className="requirement-sub-count">{item.sub_features.length} {item.sub_features.length === 1 ? 'sub-feature' : 'sub-features'}</span>}
                           {status === 'unclear' && suggestedTargets.has(item.id) && <span className="requirement-sub-count">View suggestion</span>}
                         </span>
                         <span className="summary-labels"><Label value={item.status} /><Label value={item.criticality} dimension="criticality" /><ChevronDown size={16} aria-hidden="true" /></span>
                       </summary>
                       <div className="requirement-content">
-                        <p>{item.description}</p>
+                        <p><strong>Reason:</strong> {status === 'confirmed' ? item.description : issue?.explanation ?? related[0]?.question.reason ?? item.description}</p>
                         <EvidenceQuote evidence={item.evidence} project={project} />
-                        {issue && <p><strong>{issueLabels[issue.issue_type]}</strong> {issue.explanation}</p>}
+                        {status === 'confirmed' && issue && <p><strong>{issueLabels[issue.issue_type]}</strong> {issue.explanation}</p>}
                         {item.sub_features.length > 0 && <ul className="spec-subfeatures">{item.sub_features.map((feature) =>
                           <li key={feature.title}><strong>{feature.title}</strong><EvidenceQuote evidence={feature.evidence} project={project} /></li>,
                         )}</ul>}
-                        {related.length > 0 && <div><strong>Related client questions</strong><ul className="spec-subfeatures">{related.map(({ question }) => <li key={question.id}>{question.question}</li>)}</ul></div>}
-                        <Button variant="quiet" onClick={() => copy(formatRequirement(item), 'Requirement')}>Copy requirement</Button>
-                        <RecommendationList items={recommendations.filter((tip) => tip.requirement_id === item.id)}
+                        {related.length > 0 && <div><strong>Client questions:</strong><ul className="spec-subfeatures">{related.map(({ question }) => <li key={question.id}>{question.question}</li>)}</ul></div>}
+                        <Button variant="quiet" aria-label="Copy requirement" title="Copy requirement" onClick={() => copy(formatRequirement(item), 'Requirement')}><CopyIcon size={17} aria-hidden="true" /></Button>
+                        {status !== 'confirmed' && <RecommendationList items={recommendations.filter((tip) => tip.requirement_id === item.id)}
                           questionId={related.length === 1 ? related[0].question.id : undefined}
-                          reviews={spec.reviews} onEdit={onEdit} busy={busy} copy={copy} />
+                          reviews={spec.reviews} onEdit={onEdit} busy={busy} copy={copy} />}
                       </div>
                     </details>
                   );
                 })}
                 {gaps.map(({ question }) => <details className="requirement-card" data-status={status} key={question.id}>
-                  <summary><span className="requirement-summary"><code>{question.id}</code><strong>{question.decision}</strong>
+                  <summary><span className="requirement-summary"><strong>{question.decision}</strong>
                     {suggestedTargets.has(question.id) && <span className="requirement-sub-count">View suggestion</span>}
                   </span>
                     <span className="summary-labels"><Label value={status} /><Label value={question.priority} dimension="priority" /><ChevronDown size={16} aria-hidden="true" /></span></summary>
                   <div className="requirement-content">
-                    <p>{question.reason}</p>
+                    <p><strong>Reason:</strong> {question.reason}</p>
                     {question.follow_up ? <div className="conflict-evidence">
                       <figure><figcaption>First statement</figcaption><blockquote>{question.follow_up.previous_statement}</blockquote></figure>
                       <figure><figcaption>Second statement</figcaption><blockquote>{question.follow_up.answer.quote}</blockquote>
                         <cite>Client response</cite></figure>
                     </div> : question.evidence && <EvidenceQuote evidence={question.evidence} project={project} />}
-                    <p><strong>Client question</strong> {question.question}</p>
-                    <Link className="button button--secondary" to={`?view=responses#${question.id}`}>Record response</Link>
-                    <Button variant="quiet" onClick={() => copy(`${question.id}\n${question.decision}\n${question.reason}\n${question.question}`, 'Requirement')}>Copy requirement</Button>
+                    <p><strong>Client question:</strong> {question.question}</p>
+                    <div className="spec-actions">
+                      <Link className="button button--secondary" to={`?view=responses#${question.id}`}>Record response</Link>
+                      <Button variant="quiet" aria-label="Copy requirement" title="Copy requirement" onClick={() => copy(`${question.decision}\n${question.reason}\n${question.question}`, 'Requirement')}><CopyIcon size={17} aria-hidden="true" /></Button>
+                    </div>
                     <RecommendationList items={recommendations.filter((tip) => tip.requirement_id === question.id)}
                       questionId={question.id} reviews={spec.reviews} onEdit={onEdit} busy={busy} copy={copy} />
                   </div>
@@ -181,22 +184,17 @@ export function SpecificationPanel({ spec, project, busy, onEdit, onRerun, copy 
         </section>
         <aside className="spec-rail">
           <section className="surface spec-panel" aria-labelledby="deliverables-title">
-            <div className="spec-panel-heading"><h3 id="deliverables-title">Deliverables checklist</h3></div>
-            {deliverables.length === 0 ? <p className="text-muted">No deliverables identified.</p> : <>
-              <Button variant="quiet" onClick={() => copy(formatChecklist(spec), 'Checklist')}><ClipboardList size={16} aria-hidden="true" />Copy checklist</Button>
-              {(['confirmed', 'to_be_confirmed'] as const).map((status) => {
-                const group = deliverables.filter((item) => item.status === status);
-                if (!group.length) return null;
-                return <div key={status} className="deliverable-group">
-                  <h4>{status === 'confirmed' ? 'Confirmed' : 'To be confirmed'}</h4>
-                  {group.map((item) => <div className="deliverable-item" key={item.requirement_id}>
-                    <label><input type="checkbox" checked={spec.completed[item.requirement_id] ?? false} disabled={busy}
-                      onChange={(event) => onEdit({ kind: 'deliverable', deliverable_id: item.requirement_id, completed: event.target.checked })} />
-                      <span>{item.name}</span></label>
-                  </div>)}
-                </div>;
-              })}
-            </>}
+            <div className="spec-panel-heading">
+              <h3 id="deliverables-title">Deliverables checklist</h3>
+              {features.length > 0 && <Button variant="quiet" aria-label="Copy checklist" title="Copy checklist"
+                onClick={() => copy(formatChecklist(features), 'Checklist')}>
+                <CopyIcon size={17} aria-hidden="true" />
+              </Button>}
+            </div>
+            {features.length === 0 ? <p className="text-muted">No confirmed functional features yet.</p> :
+              <ul className="deliverable-group">
+                {features.map((item) => <li className="deliverable-item" key={item.id}>{item.title}</li>)}
+              </ul>}
           </section>
           <section className="surface spec-panel" aria-labelledby="intelligence-title">
             <div className="spec-panel-heading"><h3 id="intelligence-title">Requirement intelligence</h3></div>

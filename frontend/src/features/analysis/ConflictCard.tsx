@@ -39,7 +39,6 @@ function ConflictCard({
     <article className="surface conflict-card" aria-labelledby={`${id}-title`}>
       <header className="conflict-heading">
         <h3 id={`${id}-title`}>{categoryLabel[conflict.category]}</h3>
-        <code translate="no">{conflict.id}</code>
       </header>
       <div className="conflict-evidence">
         {[conflict.first, conflict.second].map((statement, index) => (
@@ -51,13 +50,10 @@ function ConflictCard({
         ))}
       </div>
       <p className="conflict-explanation">{savedAnswer && <><strong>Why it’s still open</strong>{' '}</>}{reason}</p>
-      {conflict.requirement_ids.length > 0 && (
+      {conflict.affected_requirements.length > 0 && (
         <dl className="conflict-affected">
           <dt>Affected requirements</dt>
-          <dd>{conflict.requirement_ids.map((ref) => {
-            const title = conflict.affected_requirements.find((item) => item.id === ref)?.title;
-            return title ? `${title} (${ref})` : ref;
-          }).join(', ')}</dd>
+          <dd>{conflict.affected_requirements.map(({ title }) => title).join(', ')}</dd>
         </dl>
       )}
       <div className="clarification-form">

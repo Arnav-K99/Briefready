@@ -25,6 +25,7 @@ const stageLabel = {
   gap_finder: 'Finding open decisions',
   recommendation: 'Preparing recommendations',
 };
+const analysisStages = Object.keys(stageLabel) as Array<keyof typeof stageLabel>;
 
 export function ProjectAnalysis({ project, user }: { project: Project; user: User }) {
   const queryClient = useQueryClient();
@@ -95,12 +96,18 @@ export function ProjectAnalysis({ project, user }: { project: Project; user: Use
     </Suspense>;
   }
   if (run && running(run)) {
+    const activeStage = run.stage ? analysisStages.indexOf(run.stage) : -1;
     return (
-      <div className="surface analysis-notice" role="status">
+      <div className="surface analysis-notice analysis-progress" role="status">
         <LoaderCircle className="analysis-spinner" size={22} aria-hidden="true" />
         <div>
           <h2>{run.parent_run_id ? 'Re-analysing the request' : 'Analysing the request'}</h2>
           <p>{run.stage ? stageLabel[run.stage] : 'Waiting for analysis to begin'}…</p>
+          <div className="analysis-stage-track" aria-hidden="true">
+            {analysisStages.map((stage, index) => (
+              <span key={stage} data-stage={index < activeStage ? 'done' : index === activeStage ? 'active' : 'pending'} />
+            ))}
+          </div>
         </div>
       </div>
     );

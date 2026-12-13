@@ -21,13 +21,11 @@ export function ClientQuestions({ entries, copy }: { entries: QuestionEntry[]; c
           const { question } = entry;
           return <article className="surface question-card" key={question.id}>
             <div className="question-meta">
-              <code>{question.id}</code><Label value={question.priority} dimension="priority" />
+              <Label value={question.priority} dimension="priority" />
               <span>Awaiting answer</span>
             </div>
             <h3>{question.question}</h3>
             <p>{question.reason}</p>
-            <p className="question-reference">{question.related_requirement_ids.length > 0
-              ? `Related requirements: ${question.related_requirement_ids.join(', ')}` : 'Project decision'}</p>
             <div className="spec-actions">
               <Button variant="quiet" onClick={() => copy(question.question, 'Question')}>Copy question</Button>
               <Link className="button button--quiet" to={`?view=responses#${question.id}`}>Record response</Link>
@@ -86,7 +84,7 @@ export function ClientResponses({ entries, busy, canRerunWithoutAnswers, onSave,
       <div className="client-list">
         {unanswered.map(({ question }) => (
           <section className="surface question-card" key={question.id} id={question.id}>
-            <div className="question-meta"><code>{question.id}</code><Label value={question.priority} dimension="priority" /><span>Awaiting answer</span></div>
+            <div className="question-meta"><Label value={question.priority} dimension="priority" /><span>Awaiting answer</span></div>
             <h3><label htmlFor={`answer-${question.id}`}>{question.question}</label></h3>
             {question.follow_up && <>
               <div className="conflict-evidence">

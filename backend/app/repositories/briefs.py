@@ -61,7 +61,7 @@ class BriefStore:
 
     def read_context(self, transaction, uid, project_id):
         project = self.projects.document(project_id).get(transaction=transaction).to_dict()
-        if not project or project["owner_uid"] != uid:
+        if not project or project["owner_uid"] != uid or project.get("deleted_at"):
             raise BriefNotFound
         head = self.heads.document(project_id).get(transaction=transaction).to_dict()
         ref = self.briefs.document(project_id)

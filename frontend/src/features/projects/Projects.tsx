@@ -1,6 +1,6 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRight, FolderOpen, Plus } from 'lucide-react';
-import { lazy, Suspense } from 'react';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft, ArrowRight, FolderOpen, MoreHorizontal, Plus } from 'lucide-react';
+import { lazy, Suspense, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { projectApi } from '../../api/projects';
 import { Button } from '../../components/Button';
@@ -12,6 +12,18 @@ const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
 export function Projects() {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const [action, setAction] = useState<{ id: string; kind: 'rename' | 'delete' } | null>(null);
+  const [title, setTitle] = useState('');
+  const mutation = useMutation({
+    mutationFn: (edit: { id: string; kind: 'rename' | 'delete' }) => edit.kind === 'rename'
+      ? projectApi.rename(user!, edit.id, title.trim())
+      : projectApi.remove(user!, edit.id),
+    onSuccess: async () => {
+      setAction(null);
+      await queryClient.invalidateQueries({ queryKey: ['projects', user?.uid] });
+    },
+  });
   const list = useInfiniteQuery({
     queryKey: ['projects', user?.uid, 'list'],
     queryFn: ({ pageParam, signal }) => projectApi.list(user!, pageParam, signal),
@@ -37,9 +49,11 @@ export function Projects() {
         <Link className="button button--primary" to="/"><Plus size={17} aria-hidden="true" />New project</Link>
       </div>}
       {projects.length > 0 && (
-        <ul className="surface projects-list">
-          {projects.map((project) => (
+        <ol className="surface projects-list">
+          {projects.map((project, index) => (
             <li key={project.id}>
+              <div className="project-row">
+                <span className="project-number">{index + 1}.</span>
               <Link to={`/projects/${project.id}`}>
                 <span>
                   <strong>{project.title}</strong>
@@ -47,9 +61,36 @@ export function Projects() {
                 </span>
                 <ArrowRight size={18} aria-hidden="true" />
               </Link>
+                <details className="project-menu">
+                  <summary className="button button--quiet" aria-label={`Actions for ${project.title}`}><MoreHorizontal size={20} aria-hidden="true" /></summary>
+                  <div className="surface project-menu-actions">
+                    {(['rename', 'delete'] as const).map((kind) => <Button key={kind} variant="quiet" disabled={mutation.isPending}
+                      onClick={(event) => {
+                        const menu = event.currentTarget.closest('details');
+                        if (menu) menu.open = false;
+                        mutation.reset();
+                        setTitle(project.title);
+                        setAction({ id: project.id, kind });
+                      }}>{kind === 'rename' ? 'Rename' : 'Delete'}</Button>)}
+                  </div>
+                </details>
+              </div>
+              {action?.id === project.id && <form className="project-edit" onSubmit={(event) => {
+                event.preventDefault();
+                if (action.kind === 'delete' || title.trim()) mutation.mutate(action);
+              }}>
+                {action.kind === 'rename' ? <label>Project name
+                  <input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} required disabled={mutation.isPending} />
+                </label> : <p>Delete “{project.title}” from saved projects?</p>}
+                <div className="spec-actions">
+                  <Button type="submit" variant="primary" disabled={mutation.isPending}>{action.kind === 'rename' ? 'Save name' : 'Confirm delete'}</Button>
+                  <Button variant="quiet" disabled={mutation.isPending} onClick={() => setAction(null)}>Cancel</Button>
+                </div>
+                {mutation.isError && <p className="field-error" role="alert">{mutation.error.message}</p>}
+              </form>}
             </li>
           ))}
-        </ul>
+        </ol>
       )}
       {list.isFetchNextPageError && <p className="field-error" role="alert">{list.error.message}</p>}
       {list.hasNextPage && (

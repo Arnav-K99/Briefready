@@ -7,6 +7,8 @@ import { Button } from '../../components/Button';
 import { useAuth } from './AuthProvider';
 import { firebaseAuth } from './firebase';
 
+const judgeAccount = { email: 'demo@gmail.com', password: 'demo@123' };
+
 function authMessage(error: unknown) {
   if (!(error instanceof FirebaseError)) return 'Sign-in is temporarily unavailable. Try again.';
   switch (error.code) {
@@ -56,13 +58,17 @@ export function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' }) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!firebaseAuth || pending) return;
     const values = new FormData(event.currentTarget);
+    await authenticate(String(values.get('email')).trim(), String(values.get('password')));
+  }
+
+  async function authenticate(email: string, password: string) {
+    if (!firebaseAuth || pending) return;
     setError('');
     setPending(true);
     try {
-      const authenticate = signUp ? createUserWithEmailAndPassword : signInWithEmailAndPassword;
-      await authenticate(firebaseAuth, String(values.get('email')).trim(), String(values.get('password')));
+      const signInOrCreate = signUp ? createUserWithEmailAndPassword : signInWithEmailAndPassword;
+      await signInOrCreate(firebaseAuth, email, password);
     } catch (failure) {
       setError(authMessage(failure));
       setPending(false);
@@ -81,7 +87,7 @@ export function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' }) {
         <form className="surface account-form" onSubmit={submit}>
           <div className="form-field">
             <label htmlFor="account-email">Email address</label>
-            <input id="account-email" name="email" type="email" autoComplete="username" required />
+            <input id="account-email" name="email" type="email" autoComplete="username" placeholder={signUp ? undefined : judgeAccount.email} required />
           </div>
           <div className="form-field">
             <label htmlFor="account-password">Password</label>
@@ -89,6 +95,7 @@ export function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' }) {
               id="account-password"
               name="password"
               type="password"
+              placeholder={signUp ? undefined : judgeAccount.password}
               autoComplete={signUp ? 'new-password' : 'current-password'}
               required
               minLength={signUp ? 6 : undefined}
@@ -96,6 +103,12 @@ export function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' }) {
             />
             {signUp && <p id="password-help" className="text-muted text-sm">Use at least 6 characters.</p>}
           </div>
+          {!signUp && <div className="form-field">
+            <p className="text-sm">Shared judge account · {judgeAccount.email} · {judgeAccount.password}</p>
+            <Button disabled={pending} onClick={() => void authenticate(judgeAccount.email, judgeAccount.password)}>
+              Sign in with shared account
+            </Button>
+          </div>}
           {error && <p className="field-error" role="alert">{error}</p>}
           <Button type="submit" variant="primary" disabled={pending}>
             {pending ? (signUp ? 'Creating account…' : 'Signing in…') : title}

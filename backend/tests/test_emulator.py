@@ -171,3 +171,26 @@ def test_only_configured_frontend_origin_gets_auth_preflight(api):
     assert allowed.headers["access-control-allow-origin"] == configured
     assert denied.status_code == 400
     assert "access-control-allow-origin" not in denied.headers
+
+
+def test_saved_project_rename_and_delete(api):
+    owner_headers = authorization(register())
+    outsider_headers = authorization(register())
+    payload = {"title": "Original name", "request": "Build a vendor directory."}
+    response = api.post("/api/v1/projects", json=payload, headers=owner_headers)
+    assert response.status_code == 201
+    project_path = f"/api/v1/projects/{response.json()['id']}"
+
+    rename = {"title": "  New name  "}
+    assert api.patch(project_path, headers=outsider_headers, json=rename).status_code == 404
+    assert api.delete(project_path, headers=outsider_headers).status_code == 404
+    assert api.patch(project_path, headers=owner_headers, json={"title": "  "}).status_code == 422
+    response = api.patch(project_path, headers=owner_headers, json=rename)
+    assert response.status_code == 200
+    assert response.json()["title"] == "New name"
+    assert api.get(project_path, headers=owner_headers).json()["title"] == "New name"
+    assert api.get("/api/v1/projects", headers=owner_headers).json()["items"] == [response.json()]
+
+    assert api.delete(project_path, headers=owner_headers).status_code == 200
+    assert api.get(project_path, headers=owner_headers).status_code == 404
+    assert api.get("/api/v1/projects", headers=owner_headers).json()["items"] == []

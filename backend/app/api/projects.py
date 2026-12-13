@@ -2,9 +2,11 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query, Request
 
+from pydantic import StringConstraints
+
 from app.api.auth import current_user
 from app.repositories.projects import Projects, SaveConflict
-from app.schemas import Identity, Project, ProjectCreate, ProjectPage
+from app.schemas import Identity, Project, ProjectCreate, ProjectPage, ProjectSummary, RequestModel
 
 router = APIRouter(prefix="/api/v1")
 User = Annotated[Identity, Depends(current_user)]
@@ -54,3 +56,24 @@ def get_project(project_id: Annotated[str, Path(pattern=IdPattern)], user: User,
     if project is None:
         raise HTTPException(404, detail={"code": "project_not_found", "message": "This project could not be found."})
     return project
+
+class RenameProject(RequestModel):
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+
+
+@router.patch("/projects/{project_id}", tags=["projects"])
+def rename_project(project_id: Annotated[str, Path(pattern=IdPattern)], payload: RenameProject,
+                   user: User, projects: Repository) -> ProjectSummary:
+    updated = projects.update(user.uid, project_id, title=payload.title)
+    if updated is None:
+        raise HTTPException(404, detail={"code": "project_not_found", "message": "This project could not be found."})
+    return updated
+
+
+@router.delete("/projects/{project_id}", tags=["projects"])
+def delete_project(project_id: Annotated[str, Path(pattern=IdPattern)], user: User,
+                   projects: Repository) -> ProjectSummary:
+    deleted = projects.update(user.uid, project_id)
+    if deleted is None:
+        raise HTTPException(404, detail={"code": "project_not_found", "message": "This project could not be found."})
+    return deleted

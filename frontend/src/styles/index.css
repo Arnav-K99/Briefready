@@ -8,8 +8,8 @@
 }
 
 @layer base {
-  html { background: var(--canvas); color: var(--text-main); }
-  body { min-width: 0; font: 400 15px/1.55 var(--font-interface); }
+  html { font-size: 106.25%; background: var(--canvas); color: var(--text-main); }
+  body { min-width: 0; font: 400 16px/1.55 var(--font-interface); }
   h1, h2 { text-wrap: balance; }
   h1 { font: 600 clamp(2rem, 3.25vw, 3.15rem)/1.13 var(--font-editorial); letter-spacing: -.04em; }
   h2 { font-weight: 700; }
@@ -28,7 +28,7 @@
   .wordmark-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: var(--linen); color: var(--action); font: 700 22px/1 var(--font-editorial); }
   .workspace-card, .sidebar-note, .upcoming { display: none; }
   .workflow { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
-  .nav-item { min-height: var(--minimum-control); padding: 8px 12px; display: flex; align-items: center; gap: 10px; border-radius: var(--control-radius); font-size: 13px; font-weight: 600; }
+  .nav-item { min-height: var(--minimum-control); padding: 8px 12px; display: flex; align-items: center; gap: 10px; border-radius: var(--control-radius); font-size: 14px; font-weight: 600; }
   .nav-item svg { width: 17px; height: 17px; flex: none; }
   a.nav-item:hover { background: var(--forest-deep); color: var(--action-text); }
   a.nav-item[aria-current='page'] { background: var(--canvas); color: var(--action); }
@@ -73,7 +73,7 @@
   .sample-actions h2 { font-size: 13px; padding-left: 10px; }
   .sample-actions .button { font-size: 13px; }
   .submit-actions { justify-content: flex-end; margin-left: auto; }
-  .button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: var(--minimum-control); min-width: var(--minimum-control); padding: 8px 14px; border: 1px solid transparent; border-radius: var(--control-radius); line-height: 1.3; font-weight: 700; font-size: 14px; transition: background-color var(--transition-short), color var(--transition-short); }
+  .button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: var(--minimum-control); min-width: var(--minimum-control); padding: 8px 14px; border: 1px solid transparent; border-radius: var(--control-radius); line-height: 1.3; font-weight: 700; font-size: 15px; transition: background-color var(--transition-short), color var(--transition-short); }
   .button--primary { background: var(--action); color: var(--action-text); }
   .button--primary:hover:not(:disabled) { background: var(--action-hover); }
   .button--secondary { background: var(--surface); border-color: var(--field-border); color: var(--text-main); }
@@ -219,10 +219,58 @@
   .requirement-group { margin-top: 14px; }
   .requirement-group h4 { text-transform: capitalize; margin-bottom: 6px; }
   .requirement-card { border: 1px solid var(--divider); border-radius: var(--control-radius); margin-top: 6px; background: var(--field-surface); }
-  .requirement-card summary { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; min-height: 44px; padding: 12px; align-items: center; }
-  .requirement-card summary::-webkit-details-marker { display: none; }
-  .requirement-card[open] summary { border-bottom: 1px solid var(--divider); }
-  .requirement-card[open] .summary-labels svg { transform: rotate(180deg); }
+  .spec-entry-trigger {
+    display: flex;
+    width: 100%;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    align-items: center;
+    min-height: 56px;
+    padding: 12px 15px;
+    cursor: pointer;
+    text-align: start;
+    border-radius: inherit;
+  }
+  .spec-entry-trigger:hover, .spec-entry-trigger:focus-visible { background: var(--status-surface, var(--canvas)); }
+  .spec-entry-actions { padding: 0 10px 6px; }
+  .spec-popup {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: min(600px, calc(100% - 28px));
+    height: fit-content;
+    max-height: calc(100dvh - 32px);
+    padding: 0;
+    border: 1px solid var(--divider);
+    border-radius: 26px;
+    background: var(--field-surface);
+    color: inherit;
+    box-shadow: 0 24px 80px rgb(26 41 32 / 24%);
+    overscroll-behavior: contain;
+    overflow: auto;
+  }
+  body:has(.spec-popup[open]) { overflow: hidden; }
+  .spec-popup-feedback:empty { position: absolute; }
+  .spec-popup::backdrop { background: rgb(26 41 32 / 33%); }
+  .spec-popup-inner { display: grid; gap: 14px; padding: clamp(16px, 4vw, 28px); overflow-wrap: anywhere; }
+  .spec-popup-heading { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+  .spec-popup-heading p { color: var(--text-muted); font-size: 13px; font-weight: 700; }
+  .spec-popup-heading h4 { font: 600 clamp(23px, 3vw, 32px)/1.15 var(--font-editorial); margin-block: 4px; text-transform: none; }
+  .spec-popup .requirement-content { padding: 0; }
+  .spec-popup[data-view="suggestions"] { --popup-shift: 0px; translate: var(--popup-shift); }
+  .spec-popup .spec-recommendation { border: 1px solid var(--divider); border-radius: 16px; }
+  @media (min-width: 850px) {
+    .spec-popup[data-view="suggestions"] { --popup-shift: clamp(52px, 7vw, 112px); }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .spec-popup[open] { animation: spec-popup-in 240ms var(--motion-settle, ease-out) both; }
+    .spec-popup[data-view="suggestions"] .spec-recommendation { animation: spec-popup-in 240ms var(--motion-settle, ease-out) both; }
+  }
+  @keyframes spec-popup-in {
+    from { opacity: 0; transform: translateY(8px) scale(.985); }
+    to { opacity: 1; transform: none; }
+  }
   .requirement-summary, .summary-labels, .question-meta, .spec-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 8px; }
   .requirement-summary code, .requirement-sub-count, .question-meta { color: var(--text-muted); font-size: 12px; }
   .requirement-content { display: grid; justify-items: start; gap: 9px; padding: 12px; }
@@ -230,18 +278,15 @@
   .requirement-quote blockquote { font-family: var(--font-editorial); white-space: pre-wrap; }
   .requirement-quote figcaption { font-size: 12px; color: var(--text-muted); margin-top: 3px; }
   .spec-subfeatures { list-style: disc; padding-inline-start: 20px; display: grid; gap: 5px; }
-  .spec-recommendation { width: 100%; border-top: 1px solid var(--divider); background: var(--surface); border-radius: var(--control-radius); padding: 12px; }
+  .spec-recommendation { position: relative; width: 100%; border-top: 1px solid var(--divider); background: var(--surface); border-radius: var(--control-radius); padding: 12px; }
   .spec-recommendation-label { font-size: 12px; color: var(--accent); font-weight: 700; }
   .spec-recommendation-label span { margin-inline-start: 8px; text-transform: capitalize; }
-  .spec-recommendation h5 { font: 600 17px/1.3 var(--font-editorial); margin-block: 5px; }
+  .spec-recommendation h5 { padding-inline-end: var(--minimum-control); font: 600 18px/1.3 var(--font-editorial); margin-block: 5px; }
   .spec-recommendation dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 12px; margin-block: 8px; }
+  .spec-detail > summary { width: fit-content; min-height: 44px; align-content: center; cursor: pointer; color: var(--action); font-weight: 600; }
   .spec-recommendation dt, .spec-modification label { font-weight: 700; }
   .spec-modification textarea, .question-card textarea { min-height: 94px; }
-  .deliverable-group { display: grid; gap: 6px; margin-top: 10px; }
-  .deliverable-item { padding-top: 6px; border-top: 1px solid var(--divider); }
-  .deliverable-item label { display: flex; min-height: 44px; gap: 6px; align-items: center; cursor: pointer; }
-  .deliverable-item input { accent-color: var(--action); flex: none; }
-  .deliverable-item input:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+  .deliverable-group { display: grid; gap: 6px; margin-top: 10px; padding-inline-start: 1.25rem; list-style: disc; }
   .client-list { display: grid; gap: 10px; max-width: 860px; }
   .question-card { display: grid; gap: 6px; justify-items: start; scroll-margin-top: 14px; }
   .question-reference { font-size: 13px; }
@@ -476,8 +521,6 @@
   .requirement-group + .requirement-group { margin-top: 20px; }
   .requirement-group-count { margin-inline-start: 4px; color: var(--text-muted); font-size: 13px; }
   .requirement-card[data-status] { border-inline-start: 3px solid var(--status-ink); }
-  .requirement-card summary { cursor: pointer; min-height: 56px; }
-  .requirement-card summary:hover { background: var(--status-surface); }
 }
 @media (max-width: 720px) {
   .spec-status-overview { grid-template-columns: 1fr; gap: 8px; }
@@ -487,3 +530,28 @@
 @media (prefers-reduced-motion: reduce) {
   .spec-status-filter { transition: none; }
 }
+
+@layer components {
+  .spec-compact-heading { gap: 8px 16px; margin-bottom: 8px; }
+  .spec-compact-heading > p { flex-basis: 100%; font-size: .8125rem; }
+  .spec-compact-filters.spec-status-overview { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 0 16px; }
+  .spec-compact-filters .spec-status-filter {
+    display: inline-flex; min-height: 44px; gap: 7px; padding: 5px 10px; border-radius: var(--control-radius);
+  }
+  .spec-compact-filters .spec-status-symbol { width: auto; height: auto; background: transparent; }
+  .spec-compact-filters .spec-status-symbol svg { width: 15px; height: 15px; }
+  .spec-compact-filters .spec-status-count { font: 700 .875rem/1 var(--font-ui, sans-serif); }
+}
+
+.spec-recommendation-details > .spec-recommendation-info { position: absolute; inset-block-start: 5px; inset-inline-end: 5px; display: inline-flex; padding: 0; list-style: none; }
+.spec-recommendation-info::-webkit-details-marker { display: none; }
+
+.project-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.project-number { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.project-menu { position: relative; }
+.project-menu > summary { list-style: none; }
+.project-menu > summary::-webkit-details-marker { display: none; }
+.project-menu-actions { position: absolute; inset-inline-end: 0; z-index: 2; display: grid; min-width: 8rem; padding: 4px; }
+.project-edit { display: grid; gap: 8px; padding: 8px 0 14px; }
+.project-edit label { display: grid; gap: 4px; max-width: 26rem; }
+.project-edit input { border: 1px solid var(--field-border); border-radius: var(--control-radius); padding: 8px; }

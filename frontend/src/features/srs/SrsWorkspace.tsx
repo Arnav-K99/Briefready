@@ -30,7 +30,6 @@ function plainText(document: SrsDocument, project: Project) {
       `${index + 1}. ${section.title}`,
       ...(section.entries.length ? section.entries.map((entry) => [
         `${entry.id} · ${entry.title}`, entry.text,
-        entry.reference_ids.length ? `References: ${entry.reference_ids.join(', ')}` : '',
         entry.evidence ? `“${entry.evidence.quote}” · ${sourceLabel(entry.evidence.source_id, project)}` : '',
       ].filter(Boolean).join('\n')) : [emptySection(section.id)]),
     ]),
@@ -100,9 +99,6 @@ export function SrsViewer({ current, project }: { current: SrsDocument; project:
           {section.entries.length ? section.entries.map((entry) => <div className="srs-entry" key={entry.id}>
             <h4>{entry.title}</h4>
             {entry.text && <p>{entry.text}</p>}
-            <p className="srs-reference"><code translate="no">{entry.id}</code>
-              {entry.reference_ids.filter((id) => id !== entry.id).map((id) => <code key={id} translate="no">{id}</code>)}
-            </p>
             {entry.evidence && <figure className="requirement-quote">
               <blockquote>{entry.evidence.quote}</blockquote>
               <figcaption>{sourceLabel(entry.evidence.source_id, project)}</figcaption>

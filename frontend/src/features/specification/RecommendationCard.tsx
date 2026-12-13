@@ -1,3 +1,4 @@
+import { Info } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { Recommendation, Review } from '../../api/specification';
 import { Button } from '../../components/Button';
@@ -11,15 +12,19 @@ export function RecommendationCard({ item, review, busy, onReview, onUseAsRespon
   const [note, setNote] = useState(review?.modification ?? '');
   return (
     <section className="spec-recommendation" aria-labelledby={id}>
-      <p className="spec-recommendation-label">BriefReady recommendation <span>{review?.state === 'considered' ? 'Accepted' : review?.state ?? 'proposed'}</span></p>
+      <strong className="spec-recommendation-label">Suggestion:</strong>
       <h5 id={id}>{item.title}</h5>
       <p>{item.explanation}</p>
-      <dl>
-        <dt>Why</dt><dd>{item.reason}</dd>
-        <dt>Benefit</dt><dd>{item.benefit}</dd>
-        <dt>Trade-offs</dt><dd>{item.trade_offs}</dd>
-        <dt>Requirement</dt><dd>{item.requirement_id}</dd>
-      </dl>
+      <details className="spec-recommendation-details">
+        <summary className="button button--quiet spec-recommendation-info" aria-label="Recommendation details">
+          <Info size={16} aria-hidden="true" />
+        </summary>
+        <dl>
+          <dt>Why</dt><dd>{item.reason}</dd>
+          <dt>Benefit</dt><dd>{item.benefit}</dd>
+          <dt>Trade-offs</dt><dd>{item.trade_offs}</dd>
+        </dl>
+      </details>
       {review?.modification && <p><strong>Proposed modification</strong> {review.modification}</p>}
       {editing ? (
         <form className="spec-modification" onSubmit={(event) => {
@@ -34,12 +39,13 @@ export function RecommendationCard({ item, review, busy, onReview, onUseAsRespon
         </form>
       ) : (
         <div className="spec-actions">
-          {review?.state !== 'considered' && (
-            <Button variant="quiet" disabled={busy} onClick={() => onReview({ state: 'considered', modification: null })}>Accept recommendation</Button>
-          )}
+          <Button variant="quiet" disabled={busy || review?.state === 'considered'}
+            onClick={() => onReview({ state: 'considered', modification: null })}>
+            {review?.state === 'considered' ? 'Accepted' : 'Accept'}
+          </Button>
           <Button variant="quiet" disabled={busy} onClick={() => setEditing(true)}>Modify</Button>
           <Button variant="quiet" disabled={busy} onClick={() => onReview({ state: 'rejected', modification: null })}>Reject</Button>
-          <Button variant="quiet" onClick={onCopy}>Copy recommendation</Button>
+          <Button variant="quiet" onClick={onCopy} aria-label="Copy recommendation">Copy</Button>
           {onUseAsResponse && review?.state === 'modified' && (
             <Button variant="secondary" disabled={busy}
               onClick={() => onUseAsResponse(review.modification ?? item.explanation)}>

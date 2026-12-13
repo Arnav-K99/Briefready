@@ -17,31 +17,34 @@ export function useCopy() {
 }
 
 export function formatQuestion({ question, answer, current }: QuestionEntry) {
-  return [question.id, question.priority, question.question, question.reason,
-    question.related_requirement_ids.join(', ') || 'Project decision',
+  return [question.priority, question.question, question.reason,
     !current ? 'Archived question' : answer ? 'Answer saved' : 'Awaiting answer'].join(' | ');
 }
 
 export function formatRequirement(item: Requirement) {
   return [
-    `${item.id} · ${item.title}`, `${item.status} · ${item.criticality} criticality`, item.description,
-    `Client wording (${item.evidence.source_id}): “${item.evidence.quote}”`,
+    item.title, `${item.status} · ${item.criticality} criticality`, item.description,
+    `Source wording: “${item.evidence.quote}”`,
     ...item.sub_features.map((feature) => `- ${feature.title}: “${feature.evidence.quote}”`),
   ].join('\n');
 }
 
 export function formatRecommendation(item: Recommendation, review?: Review) {
   return [
-    item.title, `Related requirement: ${item.requirement_id}`, item.explanation,
+    item.title, item.explanation,
     `Why: ${item.reason}`, `Benefit: ${item.benefit}`, `Trade-offs: ${item.trade_offs}`,
     `Review: ${review?.state ?? 'proposed'}`, review?.modification ?? '',
   ].filter(Boolean).join('\n');
 }
 
-export function formatChecklist(spec: Specification) {
-  return spec.analysis.deliverables.map((item) =>
-    `[${spec.completed[item.requirement_id] ? 'x' : ' '}] ${item.name}`,
-  ).join('\n');
+export function checklistFeatures(spec: Specification) {
+  return spec.analysis.requirements.filter(
+    (item) => item.status === 'confirmed' && item.kind === 'functional',
+  );
+}
+
+export function formatChecklist(features: Requirement[]) {
+  return features.map((item) => `- ${item.title}`).join('\n');
 }
 
 export function formatRequirements(spec: Specification) {
@@ -54,7 +57,7 @@ export function formatRequirements(spec: Specification) {
 export function formatSpecification(spec: Specification) {
   return [
     'User requirements', formatRequirements(spec),
-    'Deliverables checklist', formatChecklist(spec),
+    'Deliverables checklist', formatChecklist(checklistFeatures(spec)),
     'Requirement issues', ...spec.analysis.issues.map((issue) => `${issue.requirement_id} · ${issue.issue_type} · ${issue.explanation}`),
     'Recommendations', ...spec.analysis.recommendations.map((item) => formatRecommendation(item, spec.reviews[item.id])),
   ].join('\n\n');

@@ -7,6 +7,7 @@ import '@fontsource-variable/dm-sans/wght.css';
 import '@fontsource-variable/lora/wght.css';
 import { router } from './app/router';
 import './styles/index.css';
+import './styles/workspace-motion.css';
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 

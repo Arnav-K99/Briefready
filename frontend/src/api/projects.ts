@@ -74,6 +74,14 @@ export const projectApi = {
   get(user: User, id: string, signal: AbortSignal) {
     return api<Project>(user, `/projects/${encodeURIComponent(id)}`, { signal });
   },
+  rename(user: User, id: string, title: string) {
+    return api<ProjectSummary>(user, `/projects/${encodeURIComponent(id)}`, {
+      method: 'PATCH', body: JSON.stringify({ title }),
+    });
+  },
+  remove(user: User, id: string) {
+    return api<ProjectSummary>(user, `/projects/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  },
   create(user: User, draft: ProjectDraft, idempotencyKey: string) {
     return api<Project>(user, '/projects', {
       method: 'POST',
