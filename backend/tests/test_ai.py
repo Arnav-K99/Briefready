@@ -173,7 +173,8 @@ def test_unverified_optional_gap_does_not_block_the_specification():
     result, stages = invoke(UnsupportedGapModel())
     assert stages == ["extractor", "skeptic", "gap_finder", "recommendation"]
     assert result.requirements
-    assert {gap.decision for gap in result.gaps} == {"Acceptance criteria", "Target Audience", "Project Scope"}
+    assert {"Acceptance criteria", "Target Audience", "Project Scope"} <= {gap.decision for gap in result.gaps}
+    assert all(gap.decision != "Delivery date" for gap in result.gaps)
     assert all(anchor.quote in REQUEST for anchor in result.evidence_locations)
 
 
@@ -438,7 +439,10 @@ def test_reanalysis_discovers_new_questions_only_from_new_client_evidence():
     assert "Vendor directory analytics" not in {item.title for item in unchanged.requirements}
 
     revised = asyncio.run(analyze(ExpandingModel(), sources, progress, previous=prior, new_source_ids={update.id}))
-    assert {gap.decision for gap in revised.gaps} == {"Accessibility target", "Supplier portal URL", "Target Audience", "Project Scope"}
+    assert {gap.decision for gap in revised.gaps} == (
+        {gap.decision for gap in prior.gaps} - {"Acceptance criteria"}
+        | {"Accessibility target", "Supplier portal URL"}
+    )
 
 
 def test_accepted_recommendation_is_preserved_when_analysis_renames_the_requirement():
@@ -546,3 +550,37 @@ def test_deferral_suggestions_leave_questions_open():
         reviewed = reviewed_analysis(saved, reviews)
         assert gap in reviewed.gaps
         assert all(item.requirement_id != gap.id for item in reviewed.recommendations)
+
+def test_initial_review_has_seven_items_without_adding_confirmed_requirements():
+    from app.ai.agents.gap_finder import fill_initial_review
+
+    result, _ = invoke(ScriptedModel())
+    assert len(result.requirements) + len(result.gaps) == 7
+    assert len(result.requirements) == 1
+    assert all(gap.status == "missing" and gap.evidence is None for gap in result.gaps)
+    assert fill_initial_review(result.requirements, result.gaps) == result.gaps
+
+
+def test_scope_change_can_reduce_review_below_the_initial_minimum():
+    old, _ = invoke(ScriptedModel())
+    update = Source(id="update-1", text="Scope is limited to the vendor listing.")
+
+    class NarrowScope(ScriptedModel):
+        async def complete(self, system, payload):
+            result = json.loads(await super().complete(system, payload))
+            if "BriefReady's Extractor" in system:
+                result["requirements"].append(result["requirements"][0] | {
+                    "title": "Project Scope", "description": update.text, "kind": "scope",
+                    "evidence": {"source_id": update.id, "quote": update.text},
+                })
+            if "BriefReady's Gap Finder" in system:
+                result["gaps"] = []
+            return json.dumps(result)
+
+    async def progress(_stage):
+        pass
+
+    result = asyncio.run(analyze(NarrowScope(), [Source(id="request", text=REQUEST), update],
+                                 progress, previous=old, new_source_ids={update.id}))
+    assert any(item.kind == "scope" and item.status == "confirmed" for item in result.requirements)
+    assert len(result.requirements) + len(result.gaps) < 7

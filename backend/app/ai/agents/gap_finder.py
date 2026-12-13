@@ -14,6 +14,45 @@ _DELEGATED = re.compile(
 )
 
 
+_INITIAL_REVIEW_MINIMUM = 7
+_INITIAL_DECISIONS = (
+    ("functional", "Primary user action", "What should a user be able to do from start to finish?",
+     "Identifies the essential behavior the project must support."),
+    ("acceptance", "Definition of done", "How will the client verify that the main workflow is complete?",
+     "Gives the team a concrete way to validate delivery."),
+    ("responsibility", "Content and materials", "What content or materials are needed, and who will supply them?",
+     "Clarifies the inputs the team needs to complete the requested work."),
+    ("deliverable", "Project handoff", "What should the client receive at handoff?",
+     "Clarifies which outputs the team is expected to deliver."),
+    ("deadline", "Launch timing", "Is there a launch date or milestone the team needs to meet?",
+     "Clarifies whether delivery is tied to a specific date."),
+    ("constraint", "Project constraints", "Are there any existing tools, platforms, or constraints the work must fit?",
+     "Surfaces constraints that could affect how the requested work is delivered."),
+    ("non_functional", "Usage requirements", "Are there accessibility, device, or performance needs the project must meet?",
+     "Clarifies how the project must work for its intended users."),
+)
+
+
+def fill_initial_review(requirements: list[Requirement], gaps: list[Gap]) -> list[Gap]:
+    count = len(requirements) + len(gaps)
+    if count >= _INITIAL_REVIEW_MINIMUM:
+        return gaps
+
+    covered = {item.kind for item in [*requirements, *gaps]}
+    additions = []
+    for kind, decision, question, reason in _INITIAL_DECISIONS:
+        if kind in covered:
+            continue
+        additions.append(Gap(
+            id=stable_id("GAP", kind, decision.casefold()), kind=kind, decision=decision,
+            status="missing", related_requirement_ids=[], priority="medium",
+            question=question, reason=reason, evidence=None,
+        ))
+        if count + len(additions) == _INITIAL_REVIEW_MINIMUM:
+            break
+    return [*gaps, *additions]
+
+
 def delegated_decisions(sources: list[Source], answered_questions: dict[str, Gap]) -> dict[str, Requirement]:
     decisions = {}
     for source in sources:
@@ -57,6 +96,7 @@ async def find_gaps(model: Model, sources: list[Source], requirements: list[Requ
         "issues": [item.model_dump() for item in issues],
         "previous_open_questions": [question.model_dump() for question in previous.values()],
         "new_source_ids": sorted(new_source_ids),
+        "initial_analysis": previous_gaps is None,
         "prior_questions_with_answers": [
             {"question_id": question.id, "question": question.question, "decision": question.decision,
              "answer_source_id": source_id, "already_resolved": question.id in closed_questions}
@@ -197,6 +237,24 @@ async def find_gaps(model: Model, sources: list[Source], requirements: list[Requ
             source_id, original = prior[gap_id]
             candidate = follow_up(original, candidate, source_id)
         gaps.append(candidate)
+    if previous_gaps is not None:
+        scope_changed = any(
+            item.status == "confirmed" and item.kind == "scope" and item.evidence.source_id in new_source_ids
+            for item in requirements
+        )
+        if not scope_changed:
+            visible = {item.id for item in gaps}
+            visible.update(item.follow_up.previous_question_id for item in gaps if item.follow_up)
+            for gap in previous.values():
+                if (gap.id in visible or gap.id in resolved or gap.id in prior or gap.follow_up
+                        or (gap.kind in required_kinds and gap.kind in confirmed_kinds)
+                        or (gap.evidence and gap.evidence.source_id not in active_sources)):
+                    continue
+                gaps.append(gap.model_copy(update={
+                    "related_requirement_ids": [ref for ref in gap.related_requirement_ids if ref in requirement_ids],
+                }))
+    if previous_gaps is None:
+        gaps = fill_initial_review(requirements, gaps)
     return sorted(gaps, key=lambda gap: ("high", "medium", "low").index(gap.priority))
 
 

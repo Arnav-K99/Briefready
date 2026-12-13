@@ -33,10 +33,11 @@ for (const width of [375, 1440]) {
     else expect(columns).toHaveLength(1);
 
     const filters = page.getByRole('group', { name: 'Filter requirements by status' });
+    const initialCounts = await filters.locator('.spec-status-count').allTextContents();
+    expect(initialCounts.reduce((total, count) => total + Number(count), 0)).toBeGreaterThanOrEqual(7);
     const missing = filters.getByRole('button', { name: /^Missing/ });
     await missing.click();
     await expect(missing).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('#requirements-list [data-status="missing"]')).toHaveCount(3);
     await expect(page.locator('#requirements-list [data-status="confirmed"]')).toHaveCount(0);
     const missingCard = page.locator('#requirements-list details[data-status="missing"]').filter({ has: page.locator('summary > .requirement-summary > strong').filter({ hasText: /^Acceptance criteria$/ }) });
     await expect(missingCard.locator(':scope > summary')).toContainText('View suggestion');

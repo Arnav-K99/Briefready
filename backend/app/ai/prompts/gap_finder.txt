@@ -12,3 +12,5 @@ On a later round, review the previous open questions. Reuse their IDs through pr
 When the reviewed requirements include a confirmed launch deliverable or confirmed launch acceptance criteria, use those decisions. A deployed URL is a concrete deliverable. A concise list of required flows is a concrete acceptance decision. Do not reopen either question because the client did not adopt every example or optional detail.
 
 Target Audience and Project Scope are required decisions. Use kind audience for the intended users and scope for the work boundaries. Keep one question for each unresolved topic and reuse earlier answers and question IDs.
+
+For an initial analysis, aim for seven distinct review items in total across existing requirements and gaps. Only add questions that help define or deliver the actual request. Keep incomplete decisions as missing or unclear and leave speculative features out. On a later analysis there is no minimum. Preserve unresolved decisions and avoid splitting or replacing existing items merely because of wording changes. Use new client evidence to add or remove scope.
