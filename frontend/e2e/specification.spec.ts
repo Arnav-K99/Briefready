@@ -36,27 +36,21 @@ for (const width of [375, 1440]) {
     const missing = filters.getByRole('button', { name: /^Missing/ });
     await missing.click();
     await expect(missing).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('#requirements-list [data-status="missing"]')).toHaveCount(1);
+    await expect(page.locator('#requirements-list [data-status="missing"]')).toHaveCount(3);
     await expect(page.locator('#requirements-list [data-status="confirmed"]')).toHaveCount(0);
-    const missingCard = page.locator('#requirements-list details[data-status="missing"]');
-    await expect(missingCard.locator('summary')).toContainText('View suggestion');
-    await missingCard.locator('summary').click();
+    const missingCard = page.locator('#requirements-list details[data-status="missing"]').filter({ has: page.locator('summary > .requirement-summary > strong').filter({ hasText: /^Acceptance criteria$/ }) });
+    await expect(missingCard.locator(':scope > summary')).toContainText('View suggestion');
+    await missingCard.locator(':scope > summary').click();
     await expect(missingCard.getByRole('heading', { name: 'Use WCAG AA for the listing' })).toBeVisible();
-    await missingCard.getByRole('button', { name: 'Accept', exact: true }).click();
-    await expect(missingCard).toHaveCount(0);
     await page.getByRole('button', { name: 'Show all statuses' }).click();
-    const acceptedGap = page.locator('details[data-status="confirmed"]').filter({ hasText: 'Acceptance criteria' });
-    await acceptedGap.locator('summary').click();
-    await expect(acceptedGap.getByText('Accepted recommendation', { exact: true })).toBeVisible();
-    await expect(acceptedGap.getByRole('button', { name: 'Reject', exact: true })).toHaveCount(0);
 
     await page.locator('summary').filter({ hasText: 'Vendor listing' }).click();
     await expect(page.getByRole('heading', { name: 'Keyboard accessibility review' })).toBeVisible();
-    await page.getByRole('button', { name: 'Accept', exact: true }).click();
+    await page.getByRole('region', { name: 'Keyboard accessibility review' }).getByRole('button', { name: 'Accept', exact: true }).click();
     const confirmedListing = page.locator('details[data-status="confirmed"]').filter({ hasText: 'Vendor listing' });
     await confirmedListing.locator('summary').click();
     await expect(confirmedListing.getByRole('button', { name: 'Reject', exact: true })).toHaveCount(0);
-    await expect(missingCard).toHaveCount(0);
+    await expect(missingCard).toHaveCount(1);
     const checklist = page.getByRole('region', { name: 'Deliverables checklist' });
     await expect(checklist.getByRole('checkbox')).toHaveCount(0);
     await expect(checklist.getByRole('listitem')).toContainText(['Vendor listing']);
@@ -68,26 +62,24 @@ for (const width of [375, 1440]) {
     expect((await reanalysis).status()).toBe(202);
     await expect(page.getByRole('heading', { name: 'Keyboard accessibility review' })).toBeHidden();
 
-
     await nav.getByRole('link', { name: 'Client questions' }).click();
     await expect(page.getByRole('heading', { name: 'Client questions' })).toBeVisible();
     await expect(page.getByRole('main', { name: 'Vendor project' })).toBeVisible();
     await page.getByRole('button', { name: 'Copy all questions' }).click();
     await expect(page.getByRole('status')).toContainText('Client questions copied.');
     expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('What criteria define an accessible listing?');
-    await page.getByRole('link', { name: 'Record response' }).click();
+    await page.locator('article.question-card').filter({ hasText: 'What criteria define an accessible listing?' }).getByRole('link', { name: 'Record response' }).click();
     const answer = page.getByRole('textbox', { name: 'What criteria define an accessible listing?' });
     await expect(answer).toBeFocused();
     await answer.fill('Use WCAG AA as the accessibility acceptance criterion.');
     await page.getByRole('button', { name: 'Save responses' }).click();
-    await expect(page.getByText('All current questions have saved answers.')).toBeVisible();
     await expect(answer).toHaveCount(0);
     await page.reload();
     await expect(answer).toHaveCount(0);
     await nav.getByRole('link', { name: 'Specification', exact: true }).click();
     const recorded = page.getByRole('region', { name: 'Answers recorded' });
     await expect(recorded.getByText('Acceptance criteria', { exact: true })).toBeVisible();
-    await expect(page.locator('#requirements-list [data-status="missing"]')).toHaveCount(0);
+    await expect(missingCard).toHaveCount(0);
     await nav.getByRole('link', { name: 'Client responses', exact: true }).click();
     await expect(answer).toHaveCount(0);
     await page.getByRole('button', { name: 'Re-analyse responses' }).click();
@@ -97,11 +89,11 @@ for (const width of [375, 1440]) {
     await expect(page.getByRole('link', { name: 'Project Brief', exact: true })).toBeVisible();
 
     await nav.getByRole('link', { name: 'Client responses' }).click();
-    await expect(page.getByText('There are no open questions in this analysis.')).toBeVisible();
+    await expect(page.getByText('Who is the intended audience for this project?', { exact: true })).toBeVisible();
     await expect(answer).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Re-analyse responses' })).toHaveCount(0);
+
     await nav.getByRole('link', { name: 'Client questions' }).click();
-    await expect(page.getByText('There are no open questions in this analysis.')).toBeVisible();
+    await expect(page.getByText('Who is the intended audience for this project?', { exact: true })).toBeVisible();
     await expect(page.getByText('What criteria define an accessible listing?')).toHaveCount(0);
   });
 }

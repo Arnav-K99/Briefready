@@ -22,7 +22,7 @@ for (const width of [390, 1440]) {
     await page.getByRole('button', { name: 'Review request' }).click();
     await page.getByLabel('Project name').fill('Market SRS');
     await page.getByRole('button', { name: 'Save project' }).click();
-    await expect(page.getByRole('heading', { name: 'Market SRS', exact: true })).toBeVisible();
+    await expect(page.getByRole('main', { name: 'Market SRS', exact: true })).toBeVisible();
     const url = page.url();
     await page.goto(`${url}?view=srs`);
     await expect(page.getByText('Approve the current Project Brief to unlock its SRS.')).toBeVisible();
@@ -30,7 +30,7 @@ for (const width of [390, 1440]) {
     await nav.getByRole('link', { name: 'Specification', exact: true }).click();
     await page.getByRole('checkbox', { name: /Send the client/ }).check();
     await page.getByRole('button', { name: 'Start analysis' }).click();
-    await expect(page.getByRole('heading', { name: 'Project specification' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Specification', exact: true })).toBeVisible();
     await nav.getByRole('link', { name: 'Project brief', exact: true }).click();
     await page.getByRole('button', { name: 'Generate project brief' }).click();
     await page.getByRole('button', { name: 'Approve project brief' }).click();
@@ -40,7 +40,7 @@ for (const width of [390, 1440]) {
     const article = page.getByRole('article', { name: 'Software Requirements Specification' });
     await expect(article.getByRole('heading', { level: 3 })).toHaveCount(9);
     await expect(article.getByText('Photo gallery', { exact: true }).first()).toBeVisible();
-    await expect(article.locator('code').filter({ hasText: /^FR-/ }).first()).toBeVisible();
+    await expect(article.locator('code').filter({ hasText: /^FR-/ })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     await page.reload();
     await expect(article.getByText(/Approved Project Brief version 1/)).toBeVisible();

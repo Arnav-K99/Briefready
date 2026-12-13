@@ -13,4 +13,4 @@ def factory():
     if not os.environ.get("FIREBASE_AUTH_EMULATOR_HOST") or not os.environ.get("FIRESTORE_EMULATOR_HOST"):
         raise RuntimeError("The Phase 7 browser harness requires both Firebase emulators.")
     analysis_runs.MIN_INTERVAL = timedelta(0)
-    return create_app(DependencyModel())
+    return create_app(DependencyModel(functional_listing=True))

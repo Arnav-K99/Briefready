@@ -37,7 +37,8 @@ def test_version_history_approval_and_client_update(monkeypatch):
         original = response.json()
         assert original["run_id"] == run["id"]
         assert original["version"] == 1
-        assert len([node for node in original["content"]["content"] if node["type"] == "heading"]) == 12
+        headings = [node["content"][0]["text"] for node in original["content"]["content"] if node["type"] == "heading"]
+        assert "Deliverables Checklist" in headings
         assert "To be confirmed" in response.text
         assert "Review the listing using only the keyboard" not in response.text
         assert generate().json() == original

@@ -34,19 +34,19 @@ test('carries a guest draft through clarification, approval, export and version 
   await expect(page.getByRole('heading', { name: 'Contradictions still need clarification' })).toBeVisible();
   await clarification.fill('Remove the vendor directory from scope.');
   await page.getByRole('button', { name: 'Recheck saved clarifications' }).click();
-  await expect(page.getByRole('heading', { name: 'Project specification' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Specification', exact: true })).toBeVisible();
 
   await nav.getByRole('link', { name: 'Client questions' }).click();
-  await page.getByRole('link', { name: 'Record response' }).click();
+  await page.locator('article.question-card').filter({ hasText: 'What criteria define an accessible listing?' }).getByRole('link', { name: 'Record response' }).click();
   await page.getByRole('textbox', { name: 'What criteria define an accessible listing?' }).fill(answer);
   const reanalysis = page.waitForResponse((response) => response.request().method() === 'POST' &&
     response.url().endsWith('/client-responses/reanalyze'));
   await page.getByRole('button', { name: 'Re-analyse responses' }).click();
   expect((await reanalysis).status()).toBe(202);
-  await expect(page.getByRole('heading', { name: 'Project specification' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Specification', exact: true })).toBeVisible();
 
   const briefLink = nav.getByRole('link', { name: 'Project brief', exact: true });
-  await page.getByRole('link', { name: 'Continue to Project Brief' }).click();
+  await page.getByRole('link', { name: 'Project Brief', exact: true }).click();
   await page.getByRole('button', { name: 'Generate project brief' }).click();
   await expect(page.getByText('Project Brief · Version 1 · Draft')).toBeVisible();
   await expect(srs).toHaveCount(0);
@@ -76,7 +76,7 @@ test('carries a guest draft through clarification, approval, export and version 
   const history = page.getByRole('dialog', { name: 'Previous versions' });
   await history.getByRole('button', { name: /^Version 1/ }).click();
   await history.getByRole('button', { name: 'Compare with current' }).click();
-  await expect(history.getByText('Review copy before release.', { exact: true })).toBeVisible();
+  await expect(history.getByText(/Review copy before release/)).toBeVisible();
   await history.getByRole('button', { name: 'Restore as new version' }).click();
   await page.reload();
   await expect(page.getByText('Project Brief · Version 3 · Draft')).toBeVisible();

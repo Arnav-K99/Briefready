@@ -27,7 +27,7 @@ for (const width of [390, 1440]) {
     await page.getByRole('link', { name: 'Open analysis', exact: true }).click();
     await page.getByRole('checkbox', { name: /Send the client/ }).check();
     await page.getByRole('button', { name: 'Start analysis' }).click();
-    await expect(page.getByRole('heading', { name: 'Project specification' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Specification', exact: true })).toBeVisible();
 
     await briefLink.click();
     await page.getByRole('button', { name: 'Generate project brief' }).click();
@@ -92,7 +92,7 @@ for (const width of [390, 1440]) {
     await page.getByRole('textbox', { name: 'New information from the client' }).fill('The launch deadline is 2027-05-01.');
     await page.getByRole('checkbox', { name: /Send the request and client update/ }).check();
     await page.getByRole('button', { name: 'Submit client update' }).click();
-    await expect(page.getByRole('heading', { name: 'Project specification' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Specification', exact: true })).toBeVisible();
     await briefLink.click();
     await expect(doc.getByText('Project Brief · Version 4 · Draft')).toBeVisible();
     await expect(doc.getByText('The launch deadline is 2027-05-01.', { exact: true })).toBeVisible();

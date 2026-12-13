@@ -21,7 +21,7 @@ for (const width of [390, 1440]) {
     await page.getByRole('button', { name: 'Review request' }).click();
     await page.getByLabel('Project name').fill('Market dependencies');
     await page.getByRole('button', { name: 'Save project' }).click();
-    await expect(page.getByRole('heading', { name: 'Market dependencies' })).toBeVisible();
+    await expect(page.getByRole('main', { name: 'Market dependencies' })).toBeVisible();
     const url = page.url();
     await page.goto(`${url}?view=dependencies`);
     await expect(page.getByText('Approve the current Project Brief to unlock its Dependency Graph.')).toBeVisible();
@@ -29,7 +29,7 @@ for (const width of [390, 1440]) {
     await nav.getByRole('link', { name: 'Specification', exact: true }).click();
     await page.getByRole('checkbox', { name: /Send the client/ }).check();
     await page.getByRole('button', { name: 'Start analysis' }).click();
-    await expect(page.getByRole('heading', { name: 'Project specification' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Specification', exact: true })).toBeVisible();
     await nav.getByRole('link', { name: 'Project brief', exact: true }).click();
     await page.getByRole('button', { name: 'Generate project brief' }).click();
     await expect(page.getByText('Project Brief · Version 1 · Draft')).toBeVisible();

@@ -29,7 +29,7 @@ test('registers, saves a guest draft, reopens it after sign-in and isolates anot
 
   await page.getByRole('textbox', { name: 'Project name' }).fill(title);
   await page.getByRole('button', { name: 'Save project' }).click();
-  await expect(page.getByRole('heading', { name: title })).toBeVisible();
+  await expect(page.getByRole('main', { name: title })).toBeVisible();
   const savedUrl = page.url();
   await expect(page.getByText(request)).toBeVisible();
   await page.locator('summary').filter({ hasText: 'vendor-notes.txt' }).click();
@@ -47,7 +47,7 @@ test('registers, saves a guest draft, reopens it after sign-in and isolates anot
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(savedUrl);
-  await expect(page.getByRole('heading', { name: title })).toBeVisible();
+  await expect(page.getByRole('main', { name: title })).toBeVisible();
   await page.reload();
   await expect(page.getByText(request)).toBeVisible();
 
@@ -112,6 +112,6 @@ test('saves a custom request after editing a sample', async ({ page }) => {
   await expect(page.getByText(request, { exact: true })).toBeVisible();
   await page.getByLabel('Project name').fill('Ecommerce project');
   await page.getByRole('button', { name: 'Save project' }).click();
-  await expect(page.getByRole('heading', { name: 'Ecommerce project' })).toBeVisible();
+  await expect(page.getByRole('main', { name: 'Ecommerce project' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Start analysis' })).toBeVisible();
 });

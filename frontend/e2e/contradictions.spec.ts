@@ -17,14 +17,14 @@ for (const width of [390, 1440]) {
     await page.getByRole('button', { name: 'Review request' }).click();
     await page.getByLabel('Project name').fill('Market scope');
     await page.getByRole('button', { name: 'Save project' }).click();
-    await expect(page.getByRole('heading', { name: 'Market scope' })).toBeVisible();
+    await expect(page.getByRole('main', { name: 'Market scope' })).toBeVisible();
 
     await page.getByRole('checkbox', { name: /Send the client/ }).check();
     await page.getByRole('button', { name: 'Start analysis' }).click();
     await expect(page.getByRole('heading', { name: 'Clarification required' })).toBeVisible();
     await expect(page.getByText('Build a vendor directory', { exact: true })).toBeVisible();
     await expect(page.getByText('Never build a vendor directory', { exact: true })).toBeVisible();
-    await expect(page.getByText(/Vendor listing \(RQ-/)).toBeVisible();
+    await expect(page.getByText('Vendor listing', { exact: true })).toBeVisible();
     await expect(page.getByText(original, { exact: true })).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Client’s project request' })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
@@ -45,7 +45,7 @@ for (const width of [390, 1440]) {
 
     await page.getByRole('textbox', { name: 'Client’s clarification' }).fill('Remove the vendor directory from scope.');
     await page.getByRole('button', { name: 'Recheck saved clarifications' }).click();
-    await expect(page.getByRole('heading', { name: 'Project specification' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Specification', exact: true })).toBeVisible();
     await page.getByText('Original client material', { exact: true }).click();
     await expect(page.getByText(original, { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Recheck saved clarifications' })).toHaveCount(0);

@@ -21,7 +21,7 @@ for (const width of [390, 1440]) {
     await page.getByRole('button', { name: 'Save project' }).click();
     await page.getByRole('checkbox', { name: /Send the client/ }).check();
     await page.getByRole('button', { name: 'Start analysis' }).click();
-    await expect(page.getByRole('heading', { name: 'Project specification' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Specification', exact: true })).toBeVisible();
     await nav.getByRole('link', { name: 'Project brief', exact: true }).click();
     await page.getByRole('button', { name: 'Generate project brief' }).click();
 
