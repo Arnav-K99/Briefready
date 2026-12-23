@@ -2,12 +2,12 @@
 
 BriefReady helps freelancers and project teams turn an informal client request into a specification they can review and an approved Project Brief they can work from. It surfaces conflicting instructions early, asks the client for missing decisions, and keeps each confirmed requirement tied to the material that supports it.
 
-[Open the live app](https://briefready-arnav-k99.netlify.app/sign-in) · [GitHub Actions](https://github.com/Arnav-K99/Briefready/actions/workflows/integration.yml)
+[Open the live app](https://briefready-arnav-k99.netlify.app/) · [GitHub Actions](https://github.com/Arnav-K99/Briefready/actions/workflows/integration.yml)
 
 
 ## Try it
 
-1. Open the live app and sign in. For a walkthrough, use the demo credentials shown in the sign-in placeholders. Create your own account for projects that should stay private.
+1. Open the live app and start a new project.
 2. Start a **New project** and paste a client request. You can attach up to three plain-text `.txt` files, each up to 64 KiB. Review the source material and save the project.
 3. Start analysis. If BriefReady finds a blocking contradiction, review the quoted statements, record the client’s clarification, and recheck the saved answers.
 4. Review the **Specification**. Open any Confirmed, Unclear, or Missing item to inspect its evidence, question, or recommendation. Save client responses and re-analyse when you have new information.
@@ -17,7 +17,7 @@ Here’s a fictional request to use in the walkthrough:
 
 > We need a website for a neighbourhood market. Visitors should be able to browse vendor listings on their phones. Visitors must sign in to see vendor listings, but the listings must also be public without sign-in. The client will provide vendor names and photos.
 
-The judge account is shared, so everyone using it sees the same Saved Projects list. Use fictional project details when testing it.
+Saved projects are available in the browser profile where you created them. For new visitors, clearing site storage removes access to that workspace.
 
 ## What the app does
 
@@ -53,7 +53,7 @@ flowchart LR
 
 - **Frontend.** React, TypeScript, Vite, React Router, and TanStack Query. Netlify serves the workspace and its direct URLs.
 - **Backend.** Python and FastAPI on Render. The API verifies Firebase ID tokens and checks project ownership. Analysis jobs run in a background worker, and the frontend polls for progress and results.
-- **Authentication and storage.** Firebase Authentication handles accounts and passwords. Cloud Firestore stores saved projects, the original source text, analysis results, client responses, and briefs. Firestore rules and API ownership checks control access.
+- **Authentication and storage.** Firebase Authentication creates a persistent anonymous session for new visitors. The API verifies the Firebase ID token and scopes all project access to its owner. Cloud Firestore stores saved projects, the original source text, analysis results, client responses, and briefs. Firestore rules and API ownership checks control access.
 - **Analysis and documents.** LangGraph coordinates the four agents. Pydantic checks the structure of each response, and domain validation checks references and exact source excerpts. The backend assembles the brief from the reviewed analysis and saved decisions.
 
 ### The four agents

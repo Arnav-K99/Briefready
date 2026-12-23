@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 
 test.skip(process.env.BRIEFREADY_PHASE4_BROWSER !== '1', 'Run against the Phase 4 backend harness.');
@@ -7,12 +6,7 @@ for (const width of [390, 1440]) {
   test(`keeps conflicting scope blocked until the client decides at ${width}px`, async ({ page }) => {
     const original = 'Build a vendor directory. Deliver an accessible vendor listing. Never build a vendor directory.';
     await page.setViewportSize({ width, height: 900 });
-    await page.goto('/sign-up');
-    await page.getByLabel('Email address').fill(`${randomUUID()}@example.test`);
-    await page.getByLabel('Password', { exact: true }).fill('Local-test-password1');
-    await page.getByRole('button', { name: 'Create an account' }).click();
-    await expect(page.getByRole('heading', { name: 'Saved projects', exact: true })).toBeVisible();
-    await page.getByRole('navigation', { name: 'Project workflow' }).getByRole('link', { name: 'New project' }).click();
+    await page.goto('/');
     await page.getByRole('textbox', { name: 'Client’s project request' }).fill(original);
     await page.getByRole('button', { name: 'Review request' }).click();
     await page.getByLabel('Project name').fill('Market scope');

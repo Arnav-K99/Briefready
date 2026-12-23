@@ -5,10 +5,9 @@ import { useRef } from 'react';
 import type { FormEvent } from 'react';
 import { projectApi } from '../../api/projects';
 import { Button } from '../../components/Button';
-import { demoPath } from '../demo/market';
 import { useAuth } from '../auth/AuthProvider';
 import { firebaseAuth } from '../auth/firebase';
-import { samples, useDraft } from './draft';
+import { useDraft } from './draft';
 import { SourcePreview } from './SourcePreview';
 
 export function RequestReview() {
@@ -58,14 +57,12 @@ export function RequestReview() {
       {request.trim() && <SourcePreview request={request} documents={documents} />}
       <div className="review-footer">
         <Link to="/" className="button button--secondary"><ArrowLeft size={17} aria-hidden="true" />{request.trim() ? 'Edit request' : 'Open project intake'}</Link>
-        {sample === samples[0] && <Link to={demoPath} className="button button--primary">Explore full demo</Link>}
         {request.trim() && sample && <>
-          {sample !== samples[0] && <Link to={demoPath} className="button button--secondary">Explore Neighbourhood Market demo</Link>}
           <Button variant="secondary" onClick={useSampleAsDraft}>Use as my request</Button>
           <p>Demo Data stays in this tab.</p>
         </>}
-        {request.trim() && !sample && !ready && <p role="status">Checking your session…</p>}
-        {request.trim() && !sample && ready && !user && <Link to="/sign-in?next=%2Freview" className="button button--primary">Sign in to save</Link>}
+        {request.trim() && !sample && !ready && <p role="status">Opening your workspace…</p>}
+        {request.trim() && !sample && ready && !user && <p role="alert">Could not open your workspace. Your draft is still in this tab.</p>}
       </div>
       {request.trim() && !sample && user && (
         <form className="surface save-project" onSubmit={saveProject}>

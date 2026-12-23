@@ -1,10 +1,12 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { onAuthStateChanged } from 'firebase/auth';
+import { onAuthStateChanged, signInAnonymously } from 'firebase/auth';
 import type { User } from 'firebase/auth';
 import { useDraft } from '../intake/draft';
 import { firebaseAuth } from './firebase';
+
+let openingWorkspace: ReturnType<typeof signInAnonymously> | undefined;
 
 const AuthContext = createContext<{ user: User | null; ready: boolean }>({ user: null, ready: false });
 
@@ -15,14 +17,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!firebaseAuth) return;
     let previousUid: string | undefined;
-    return onAuthStateChanged(firebaseAuth, (user) => {
+    let active = true;
+    const service = firebaseAuth;
+    const unsubscribe = onAuthStateChanged(service, (user) => {
       if (previousUid && user?.uid !== previousUid) {
         queryClient.removeQueries({ queryKey: ['projects'] });
         useDraft.getState().clear();
       }
       previousUid = user?.uid;
-      setAuth({ user, ready: true });
+      if (user) {
+        setAuth({ user, ready: true });
+        return;
+      }
+      setAuth({ user: null, ready: false });
+      openingWorkspace ??= signInAnonymously(service).finally(() => { openingWorkspace = undefined; });
+      void openingWorkspace.catch(() => {
+        if (active) setAuth({ user: null, ready: true });
+      });
     });
+    return () => { active = false; unsubscribe(); };
   }, [queryClient]);
 
   return <AuthContext.Provider value={auth}>{children}</AuthContext.Provider>;

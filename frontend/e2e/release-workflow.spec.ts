@@ -1,20 +1,13 @@
-import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 
 test.skip(process.env.BRIEFREADY_PHASE9_BROWSER !== '1', 'Run with the Firebase browser harness.');
 
-test('carries a guest draft through clarification, approval, export and version restore', async ({ page }) => {
+test('carries a new project through clarification, approval, export and version restore', async ({ page }) => {
   const request = 'Build a vendor directory. Deliver an accessible vendor listing. Never build a vendor directory.';
   const answer = 'Use WCAG AA as the accessibility acceptance criterion.';
   await page.goto('/');
   await page.getByRole('textbox', { name: 'Client’s project request' }).fill(request);
   await page.getByRole('button', { name: 'Review request' }).click();
-  await page.getByRole('link', { name: 'Sign in to save' }).click();
-  await page.getByRole('link', { name: 'Create an account' }).click();
-  await expect(page.getByRole('heading', { name: 'Create an account' })).toBeVisible();
-  await page.getByLabel('Email address').fill(`${randomUUID()}@example.test`);
-  await page.getByLabel('Password', { exact: true }).fill('Local-test-password1');
-  await page.getByRole('button', { name: 'Create an account' }).click();
   await expect(page.getByText(request, { exact: true })).toBeVisible();
   await page.getByLabel('Project name').fill('Market release walkthrough');
   await page.getByRole('button', { name: 'Save project' }).click();

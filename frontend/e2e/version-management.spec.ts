@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 
 test.skip(process.env.BRIEFREADY_PHASE9_BROWSER !== '1', 'Run against the Firebase browser harness.');
@@ -6,13 +5,8 @@ test.skip(process.env.BRIEFREADY_PHASE9_BROWSER !== '1', 'Run against the Fireba
 for (const width of [390, 1440]) {
   test(`compares two historical versions and restores a new draft at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto('/sign-up');
-    await page.getByLabel('Email address').fill(`${randomUUID()}@example.test`);
-    await page.getByLabel('Password', { exact: true }).fill('Local-test-password1');
-    await page.getByRole('button', { name: 'Create an account' }).click();
-    await expect(page.getByRole('heading', { name: 'Saved projects', exact: true })).toBeVisible();
+    await page.goto('/');
     const nav = page.getByRole('navigation', { name: 'Project workflow' });
-    await nav.getByRole('link', { name: 'New project' }).click();
     await page.getByRole('textbox', { name: 'Client’s project request' }).fill(
       'Build a vendor directory. Deliver an accessible vendor listing. Include a contact page.',
     );

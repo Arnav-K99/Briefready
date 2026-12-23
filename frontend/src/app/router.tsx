@@ -1,10 +1,9 @@
-import { createBrowserRouter, Link, Navigate, useRouteError } from 'react-router-dom';
+import { createBrowserRouter, Link, Navigate, Outlet, useRouteError } from 'react-router-dom';
 import { Button } from '../components/Button';
 import { useDraft } from '../features/intake/draft';
 import { WorkspaceLayout } from './WorkspaceLayout';
 import { Intake } from '../features/intake/Intake';
 import { RequestReview } from '../features/intake/RequestReview';
-import { AuthPage, RequireAuth } from '../features/auth/AuthPage';
 import { useAuth } from '../features/auth/AuthProvider';
 import { Projects, SavedProject } from '../features/projects/Projects';
 
@@ -29,10 +28,13 @@ function WorkspaceError() {
   );
 }
 
-function WorkspaceStart() {
+function ProjectSession() {
   const { user, ready } = useAuth();
-  if (!ready) return <p role="status">Checking your session…</p>;
-  return user ? <Intake /> : <Navigate to="/sign-in" replace />;
+  if (!ready) return <p role="status">Opening your workspace…</p>;
+  return user ? <Outlet /> : <div className="surface p-5">
+    <p role="alert">Could not open your workspace. Check your connection and try again.</p>
+    <Button className="mt-3" onClick={() => window.location.reload()}>Try again</Button>
+  </div>;
 }
 
 export const router = createBrowserRouter([
@@ -42,22 +44,19 @@ export const router = createBrowserRouter([
     children: [
       {
         index: true,
-        element: import.meta.env.VITE_SIGN_IN_START === 'true' ? <WorkspaceStart /> : <Intake />,
+        element: <Intake />,
         handle: { title: 'New project' },
       },
       { path: 'demo/market', lazy: async () => ({
         Component: (await import('../features/demo/MarketDemo')).MarketDemo,
       }), handle: { title: 'Neighbourhood Market demo' } },
       { path: 'review', element: <RequestReview />, handle: { title: 'Request review' } },
-      { path: 'sign-in', element: <AuthPage key="sign-in" mode="sign-in" />, handle: { title: 'Sign in' } },
-      { path: 'sign-up', element: <AuthPage key="sign-up" mode="sign-up" />, handle: { title: 'Create an account' } },
-      {
-        element: <RequireAuth />,
-        children: [
-          { path: 'projects', element: <Projects />, handle: { title: 'Saved projects' } },
-          { path: 'projects/:projectId', element: <SavedProject />, handle: { title: 'Saved project' } },
-        ],
-      },
+      { path: 'sign-in', element: <Navigate to="/" replace /> },
+      { path: 'sign-up', element: <Navigate to="/" replace /> },
+      { element: <ProjectSession />, children: [
+        { path: 'projects', element: <Projects />, handle: { title: 'Saved projects' } },
+        { path: 'projects/:projectId', element: <SavedProject />, handle: { title: 'Saved project' } },
+      ] },
       {
         path: '*',
         handle: { title: 'Page unavailable' },

@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 
 test.skip(process.env.BRIEFREADY_PHASE5_BROWSER !== '1', 'Run against the Phase 5 backend harness.');
@@ -7,13 +6,8 @@ for (const width of [375, 1440]) {
   test(`reviews a specification and re-analyses client answers at ${width}px`, async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.setViewportSize({ width, height: 900 });
-    await page.goto('/sign-up');
-    await page.getByLabel('Email address').fill(`${randomUUID()}@example.test`);
-    await page.getByLabel('Password', { exact: true }).fill('Local-test-password1');
-    await page.getByRole('button', { name: 'Create an account' }).click();
-    await expect(page.getByRole('heading', { name: 'Saved projects', exact: true })).toBeVisible();
+    await page.goto('/');
     const nav = page.getByRole('navigation', { name: 'Project workflow' });
-    await nav.getByRole('link', { name: 'New project' }).click();
     await page.getByRole('textbox', { name: 'Client’s project request' }).fill(
       'Build a vendor directory. Deliver an accessible vendor listing. Include a contact page.',
     );
@@ -25,7 +19,7 @@ for (const width of [375, 1440]) {
     await expect(page.getByRole('heading', { name: 'Specification', exact: true })).toBeVisible();
     await expect(page.getByRole('main', { name: 'Vendor project' })).toBeVisible();
     await expect(page.locator('.topbar')).toHaveCount(0);
-    await expect(page.locator('.sidebar').getByRole('button', { name: 'Sign out' })).toBeVisible();
+    await expect(page.locator('.sidebar').getByRole('button', { name: 'Sign out' })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     const grid = page.locator('.spec-grid');
     const columns = await grid.evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(' ').map(parseFloat));

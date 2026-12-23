@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 
 test.skip(process.env.BRIEFREADY_PHASE7_BROWSER !== '1', 'Run against the Phase 7 backend harness.');
@@ -6,15 +5,10 @@ test.skip(process.env.BRIEFREADY_PHASE7_BROWSER !== '1', 'Run against the Phase 
 for (const width of [390, 1440]) {
   test(`unlocks an evidence-backed graph only after current approval at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto('/sign-up');
-    await page.getByLabel('Email address').fill(`${randomUUID()}@example.test`);
-    await page.getByLabel('Password', { exact: true }).fill('Local-test-password1');
-    await page.getByRole('button', { name: 'Create an account' }).click();
-    await expect(page.getByRole('heading', { name: 'Saved projects', exact: true })).toBeVisible();
+    await page.goto('/');
 
     const nav = page.getByRole('navigation', { name: 'Project workflow' });
     const dependencyLink = nav.getByRole('link', { name: 'Dependency Graph', exact: true });
-    await nav.getByRole('link', { name: 'New project' }).click();
     await page.getByRole('textbox', { name: 'Client’s project request' }).fill(
       'Build a vendor directory. Deliver an accessible vendor listing. Include a contact page. Build a vendor profile with a Photo gallery. Vendor profile depends on Vendor directory.',
     );
