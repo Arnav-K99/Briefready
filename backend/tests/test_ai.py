@@ -517,6 +517,23 @@ def test_recommendations_do_not_repeat_checkout_across_unrelated_decisions():
     assert cover_open_decisions([], gaps, [stale, refund, duplicate]) == [refund, fallback]
 
 
+def test_saved_specification_has_distinct_audience_and_scope_suggestions():
+    from app.repositories.specifications import reviewed_analysis
+
+    result, _ = invoke(ScriptedModel())
+    gaps = [
+        result.gaps[0].model_copy(update={"id": f"GAP-{i}", "decision": decision})
+        for i, decision in enumerate(("Target audience for the website", "Project Scope", "Receipt content"))
+    ]
+    saved = result.model_copy(update={"gaps": gaps, "recommendations": []})
+    visible = reviewed_analysis(saved, {})
+    suggestions = {item.requirement_id: item for item in visible.recommendations}
+    assert suggestions[gaps[0].id].title == "Focus on the people who use the site directly"
+    assert suggestions[gaps[1].id].title == "Define the first release around the confirmed workflow"
+    assert gaps[2].id not in suggestions
+    assert visible.gaps == gaps
+
+
 def test_required_topics_stop_appearing_when_confirmed():
     from app.brief.document import generate_document
 
@@ -573,7 +590,8 @@ def test_deferral_suggestions_leave_questions_open():
     }}):
         reviewed = reviewed_analysis(saved, reviews)
         assert gap in reviewed.gaps
-        assert all(item.requirement_id != gap.id for item in reviewed.recommendations)
+        assert all(item.id != old.id for item in reviewed.recommendations)
+        assert any(item.requirement_id == gap.id for item in reviewed.recommendations)
 
 def test_initial_review_has_seven_items_without_adding_confirmed_requirements():
     from app.ai.agents.gap_finder import fill_initial_review

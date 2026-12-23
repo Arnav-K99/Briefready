@@ -7,6 +7,16 @@ from .common import structured
 
 
 _STARTING_POINTS = (
+    (r"(?:target|intended|primary) (?:audience|users)(?: for (?:the |this )?(?:website|site|project|app))?",
+     "Focus on the people who use the site directly",
+     "Make the people who use the site's main service the primary audience. Design the main navigation and content around their tasks, with information for partners and internal staff kept separate.",
+     "Gives the site a clear audience for content and usability decisions.",
+     "Secondary audiences may need separate pages or materials."),
+    (r"(?:project|website|site|initial(?: release)?) scope(?: for (?:the |this )?(?:website|site|project|app))?|scope of (?:the |this )?(?:website|site|project|app)",
+     "Define the first release around the confirmed workflow",
+     "Include the confirmed pages and functions needed to complete the main user workflow from start to finish. List them as release deliverables and review any additions as separate scope decisions.",
+     "Creates a concrete release boundary based on what the client has already confirmed.",
+     "Additional workflows require their own agreement and estimate."),
     (r"(?:payment (?:methods?|gateway(?: selection)?)|checkout provider)", "Use hosted checkout",
      "Use a single hosted checkout provider for the first release. The owner can choose the provider based on location and available payment methods.",
      "Keeps payment details with the provider.", "Requires a provider account and its checkout flow."),
