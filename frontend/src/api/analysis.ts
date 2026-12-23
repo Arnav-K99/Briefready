@@ -1,4 +1,4 @@
-import type { User } from 'firebase/auth';
+import type { Workspace } from './workspace';
 import { api } from './projects';
 
 type Stage = 'extractor' | 'skeptic' | 'gap_finder' | 'recommendation';
@@ -46,10 +46,10 @@ export function running(run: AnalysisRun | null | undefined) {
 }
 
 export const analysisApi = {
-  latest(user: User, projectId: string, signal: AbortSignal) {
+  latest(user: Workspace, projectId: string, signal: AbortSignal) {
     return api<AnalysisRun | null>(user, `/analysis-runs/latest/${encodeURIComponent(projectId)}`, { signal });
   },
-  submit(user: User, projectId: string, action: AnalysisAction, key: string) {
+  submit(user: Workspace, projectId: string, action: AnalysisAction, key: string) {
     const consent = { allow_external_processing: true } as const;
     let path = '/analyze';
     let body: object = { ...consent, project_id: projectId };

@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import type { User } from 'firebase/auth';
+import type { Workspace } from '../../api/workspace';
 import { useEffect, useRef, useState } from 'react';
 import { briefApi } from '../../api/briefs';
 import type { Brief } from '../../api/briefs';
@@ -11,7 +11,7 @@ const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', tim
 const stamp = (value: string) => dateFormat.format(new Date(value));
 
 export function BriefHistory({ user, brief, onClose, onRestore, busy, error }: {
-  user: User; brief: Brief; onClose: () => void; onRestore: (version: number) => void;
+  user: Workspace; brief: Brief; onClose: () => void; onRestore: (version: number) => void;
   busy: boolean; error: string | null;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);

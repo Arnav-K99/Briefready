@@ -1,12 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { signOut } from 'firebase/auth';
 import { Link, NavLink, Outlet, useLocation, useMatches, useNavigationType } from 'react-router-dom';
-import { ClipboardList, FileText, FolderOpen, GitFork, LogOut, MessagesSquare, Plus, Reply } from 'lucide-react';
-import { Button } from '../components/Button';
+import { ClipboardList, FileText, FolderOpen, GitFork, MessagesSquare, Plus, Reply } from 'lucide-react';
 import type { Project } from '../api/projects';
-import { useAuth } from '../features/auth/AuthProvider';
-import { firebaseAuth } from '../features/auth/firebase';
+import { browserWorkspace } from '../api/workspace';
 import { useBrief } from '../features/brief/useBrief';
 import { showRound3Features } from './roundFeatures';
 import { demoLink, demoPath, demoStages } from '../features/demo/market';
@@ -27,28 +24,12 @@ export function WorkspaceLayout() {
   const inDemo = pathname === demoPath;
   const demoStage = demoStages.find(({ id }) => id === stage && search) ?? demoStages[0];
   const pageKey = inDemo ? demoLink(demoStage.id) : savedProjectId ? `${pathname}:${stage}` : pathname;
-  const { user, ready } = useAuth();
+  const user = browserWorkspace;
   const brief = useBrief(user, showRound3Features ? savedProjectId : undefined);
   const { data: savedProject } = useQuery<Project>({
-    queryKey: ['projects', user?.uid, savedProjectId],
+    queryKey: ['projects', user.uid, savedProjectId],
     enabled: false,
   });
-  const [leaving, setLeaving] = useState(false);
-  const [signOutError, setSignOutError] = useState('');
-
-  async function leaveAccount() {
-    if (!firebaseAuth || leaving) return;
-    if (hasDraft && !sample && !window.confirm('Sign out and discard your unsaved draft?')) return;
-    setLeaving(true);
-    setSignOutError('');
-    try {
-      await signOut(firebaseAuth);
-    } catch {
-      setSignOutError('Could not sign out. Try again.');
-    } finally {
-      setLeaving(false);
-    }
-  }
   const routeTitle = (useMatches().at(-1)?.handle as { title?: string } | undefined)?.title ?? 'Workspace';
   const hasRequest = useDraft((state) => Boolean(state.request.trim()));
   const hasDraft = useDraft((state) => Boolean(state.request || state.documents.length));
@@ -99,7 +80,7 @@ export function WorkspaceLayout() {
         <nav aria-label="Project workflow" className="workflow">
           <NavLink to="/" end className="nav-item"><Plus aria-hidden="true" />New project</NavLink>
           {!inDemo && hasRequest && <NavLink to="/review" className="nav-item"><FolderOpen aria-hidden="true" />Request review</NavLink>}
-          {user && <NavLink to="/projects" end className="nav-item"><FileText aria-hidden="true" />Saved projects</NavLink>}
+          <NavLink to="/projects" end className="nav-item"><FileText aria-hidden="true" />Saved projects</NavLink>
           {inDemo && demoStages.map(({ id, title }) => (
             <Link key={id} to={demoLink(id)} aria-current={demoStage.id === id ? 'page' : undefined} className="nav-item">
               <FileText aria-hidden="true" />{title}
@@ -121,21 +102,14 @@ export function WorkspaceLayout() {
           </>)}
         </nav>
         <div className="sidebar-footer">
-          {user && <>
-            <Button variant="quiet" className="sidebar-signout" onClick={() => void leaveAccount()} disabled={leaving}>
-              <LogOut size={17} aria-hidden="true" />{leaving ? 'Signing out…' : 'Sign out'}
-            </Button>
-            {signOutError && <p role="alert">{signOutError}</p>}
-          </>}
-          <p className="sidebar-note">{inDemo ? 'This walkthrough uses prepared sample results.' : 'Drafts reset when you refresh or close this tab.'}</p>
+          <p className="sidebar-note">{inDemo ? 'This walkthrough uses prepared sample results.' : 'Saved projects are available in this browser.'}</p>
         </div>
       </aside>
       <div className="min-w-0">
         {!savedProjectId && <header className="topbar">
           <span className="topbar-title">{pageTitle}</span>
           <div className="account-controls">
-            {(inDemo || sample || !user) && <span className="mode">{inDemo || sample ? 'Demo Data' : 'Local workspace'}</span>}
-            {ready && !user && <Link to="/sign-in" className="button button--quiet">Sign in</Link>}
+            <span className="mode">{inDemo || sample ? 'Demo Data' : 'Local workspace'}</span>
           </div>
         </header>}
         <main id="main-content" className="page" ref={mainRef} tabIndex={-1}

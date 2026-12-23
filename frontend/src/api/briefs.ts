@@ -1,4 +1,4 @@
-import type { User } from 'firebase/auth';
+import type { Workspace } from './workspace';
 import type { JSONContent } from '@tiptap/react';
 import type { AnalysisRun } from './analysis';
 import { api } from './projects';
@@ -33,18 +33,18 @@ export type BriefAction =
 const base = (id: string) => `/brief/${encodeURIComponent(id)}`;
 
 export const briefApi = {
-  get(user: User, id: string, signal: AbortSignal) {
+  get(user: Workspace, id: string, signal: AbortSignal) {
     return api<Brief | null>(user, base(id), { signal });
   },
-  history(user: User, id: string, before: number | undefined, signal: AbortSignal) {
+  history(user: Workspace, id: string, before: number | undefined, signal: AbortSignal) {
     return api<{ items: BriefVersionSummary[]; next_before: number | null }>(
       user, `${base(id)}/versions${before ? `?before=${before}` : ''}`, { signal },
     );
   },
-  version(user: User, id: string, version: number, signal: AbortSignal) {
+  version(user: Workspace, id: string, version: number, signal: AbortSignal) {
     return api<BriefVersion>(user, `${base(id)}/versions/${version}`, { signal });
   },
-  change(user: User, id: string, action: BriefAction) {
+  change(user: Workspace, id: string, action: BriefAction) {
     if (action.kind === 'generate') {
       return api<Brief>(user, '/brief/generate', { method: 'POST', body: JSON.stringify({ project_id: id }) });
     }
@@ -58,7 +58,7 @@ export const briefApi = {
     }
     return api<Brief>(user, path, { method: action.kind === 'edit' ? 'PATCH' : 'POST', body: JSON.stringify(body) });
   },
-  refine(user: User, brief: Brief, runId: string, update: string, key: string) {
+  refine(user: Workspace, brief: Brief, runId: string, update: string, key: string) {
     return api<AnalysisRun>(user, `${base(brief.id)}/refine`, {
       method: 'POST',
       headers: { 'Idempotency-Key': key },

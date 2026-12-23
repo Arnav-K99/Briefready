@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { User } from 'firebase/auth';
+import type { Workspace } from '../../api/workspace';
 import { useRef } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import type { AnalysisRun } from '../../api/analysis';
@@ -7,14 +7,13 @@ import type { Project } from '../../api/projects';
 import { specificationApi } from '../../api/specification';
 import type { Change, Specification } from '../../api/specification';
 import { Button } from '../../components/Button';
-import { firebaseAuth } from '../auth/firebase';
 import { SourcePreview } from '../intake/SourcePreview';
 import { ClientQuestions, ClientResponses } from './ClientPanels';
 import { useCopy } from './copy';
 import { SpecificationPanel } from './SpecificationPanel';
 
 export default function SpecificationWorkspace({ project, user, run, refresh }: {
-  project: Project; user: User; run: AnalysisRun; refresh: () => void;
+  project: Project; user: Workspace; run: AnalysisRun; refresh: () => void;
 }) {
   const [search] = useSearchParams();
   const { pathname } = useLocation();
@@ -30,7 +29,7 @@ export default function SpecificationWorkspace({ project, user, run, refresh }: 
 
   async function updateCache(next: Specification) {
     await queryClient.cancelQueries({ queryKey: key, exact: true }, { revert: false });
-    if (firebaseAuth?.currentUser?.uid === user.uid) queryClient.setQueryData(key, next);
+    queryClient.setQueryData(key, next);
   }
 
   const mutation = useMutation({
@@ -44,7 +43,6 @@ export default function SpecificationWorkspace({ project, user, run, refresh }: 
         const fresh = await specificationApi.rerun(user, project.id, next, submission.current.key);
         const runKey = ['projects', user.uid, project.id, 'analysis'];
         await queryClient.cancelQueries({ queryKey: runKey, exact: true });
-        if (firebaseAuth?.currentUser?.uid !== user.uid) return;
         queryClient.setQueryData(runKey, fresh);
         if (window.location.pathname === pathname && new URLSearchParams(window.location.search).get('view') === 'responses') {
           void navigate(pathname, { replace: true });

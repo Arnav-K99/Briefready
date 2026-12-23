@@ -61,6 +61,7 @@ def create_app(model: Model | None = None) -> FastAPI:
             firebase_admin.delete_app(firebase)
 
     app = FastAPI(title="BriefReady API", version="0.7.0", lifespan=lifespan)
+    app.state.browser_workspaces = settings.browser_workspaces
     app.add_middleware(BodyLimit)
     app.add_middleware(
         CORSMiddleware,

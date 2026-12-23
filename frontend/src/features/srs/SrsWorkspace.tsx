@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { User } from 'firebase/auth';
+import type { Workspace } from '../../api/workspace';
 import { Copy, Printer } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { Brief } from '../../api/briefs';
@@ -7,7 +7,6 @@ import type { Project } from '../../api/projects';
 import { srsApi } from '../../api/srs';
 import type { SrsDocument } from '../../api/srs';
 import { Button } from '../../components/Button';
-import { firebaseAuth } from '../auth/firebase';
 import { useCopy } from '../specification/copy';
 
 function sourceLabel(id: string, project: Project) {
@@ -37,7 +36,7 @@ function plainText(document: SrsDocument, project: Project) {
 }
 
 export default function SrsWorkspace({ project, user, brief, refresh }: {
-  project: Project; user: User; brief: Brief; refresh: () => void;
+  project: Project; user: Workspace; brief: Brief; refresh: () => void;
 }) {
   const cache = useQueryClient();
   const key = ['projects', user.uid, project.id, 'srs', brief.version, brief.run_id] as const;
@@ -47,7 +46,6 @@ export default function SrsWorkspace({ project, user, brief, refresh }: {
     mutationFn: () => srsApi.generate(user, project.id),
     onSuccess: async (saved) => {
       await cache.cancelQueries({ queryKey: key, exact: true });
-      if (firebaseAuth?.currentUser?.uid !== user.uid) return;
       if (matching(saved)) cache.setQueryData(key, saved);
       else refresh();
     },

@@ -1,5 +1,4 @@
-import { FirebaseError } from 'firebase/app';
-import type { User } from 'firebase/auth';
+import type { Workspace } from './workspace';
 import type { SourceDocument } from '../features/intake/draft';
 
 export interface ProjectSummary {
@@ -28,21 +27,13 @@ export class ApiError extends Error {
 
 const baseUrl = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
 
-export async function api<T>(user: User, path: string, options: RequestInit = {}): Promise<T> {
+export async function api<T>(user: Workspace, path: string, options: RequestInit = {}): Promise<T> {
   if (!baseUrl) throw new ApiError(503, 'The saved projects service is not configured.');
   let token: string;
   try {
-    token = await user.getIdToken();
-  } catch (error) {
-    if (error instanceof FirebaseError && [
-      'auth/invalid-refresh-token', 'auth/user-token-expired', 'auth/user-disabled', 'auth/user-not-found',
-    ].includes(error.code)) {
-      throw new ApiError(401, 'Your sign-in session expired. Copy any unsaved work, then sign out and sign in again.');
-    }
-    if (error instanceof FirebaseError && error.code === 'auth/network-request-failed') {
-      throw new ApiError(503, 'Could not reach the sign-in service. Your draft is still in this tab.');
-    }
-    throw error;
+    token = user.getToken();
+  } catch {
+    throw new ApiError(503, 'Allow browser site storage to access your saved projects.');
   }
   let response: Response;
   try {
@@ -50,7 +41,7 @@ export async function api<T>(user: User, path: string, options: RequestInit = {}
       ...options,
       headers: {
         ...options.headers,
-        Authorization: `Bearer ${token}`,
+        Authorization: `Bearer workspace.${token}`,
         ...(options.body ? { 'Content-Type': 'application/json' } : {}),
       },
     });
@@ -67,22 +58,22 @@ export async function api<T>(user: User, path: string, options: RequestInit = {}
 }
 
 export const projectApi = {
-  list(user: User, after: string | null, signal: AbortSignal) {
+  list(user: Workspace, after: string | null, signal: AbortSignal) {
     const params = after ? `?after=${encodeURIComponent(after)}` : '';
     return api<ProjectPage>(user, `/projects${params}`, { signal });
   },
-  get(user: User, id: string, signal: AbortSignal) {
+  get(user: Workspace, id: string, signal: AbortSignal) {
     return api<Project>(user, `/projects/${encodeURIComponent(id)}`, { signal });
   },
-  rename(user: User, id: string, title: string) {
+  rename(user: Workspace, id: string, title: string) {
     return api<ProjectSummary>(user, `/projects/${encodeURIComponent(id)}`, {
       method: 'PATCH', body: JSON.stringify({ title }),
     });
   },
-  remove(user: User, id: string) {
+  remove(user: Workspace, id: string) {
     return api<ProjectSummary>(user, `/projects/${encodeURIComponent(id)}`, { method: 'DELETE' });
   },
-  create(user: User, draft: ProjectDraft, idempotencyKey: string) {
+  create(user: Workspace, draft: ProjectDraft, idempotencyKey: string) {
     return api<Project>(user, '/projects', {
       method: 'POST',
       body: JSON.stringify(draft),

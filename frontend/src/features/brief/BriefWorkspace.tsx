@@ -1,6 +1,6 @@
 import { analysisProviderName } from '../../api/analysis';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { User } from 'firebase/auth';
+import type { Workspace } from '../../api/workspace';
 import { Copy, PencilLine, Printer } from 'lucide-react';
 import { lazy, Suspense, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -10,7 +10,6 @@ import type { BriefAction } from '../../api/briefs';
 import type { Project } from '../../api/projects';
 import { Button } from '../../components/Button';
 import { showRound3Features } from '../../app/roundFeatures';
-import { firebaseAuth } from '../auth/firebase';
 import { DocumentContent, documentText } from './BriefDocument';
 import { BriefHistory } from './BriefHistory';
 import { briefKey, useBrief } from './useBrief';
@@ -18,7 +17,7 @@ import { briefKey, useBrief } from './useBrief';
 const BriefEditor = lazy(() => import('./BriefEditor'));
 const labels = { draft: 'Draft', approved: 'Approved', returned: 'Returned for clarification', outdated: 'Previous analysis' };
 
-export default function BriefWorkspace({ project, user, run }: { project: Project; user: User; run: AnalysisRun | null }) {
+export default function BriefWorkspace({ project, user, run }: { project: Project; user: Workspace; run: AnalysisRun | null }) {
   const queryClient = useQueryClient();
   const [, setSearch] = useSearchParams();
   const key = briefKey(user.uid, project.id);
@@ -33,7 +32,6 @@ export default function BriefWorkspace({ project, user, run }: { project: Projec
     mutationFn: (action: BriefAction) => briefApi.change(user, project.id, action),
     onSuccess: async (saved, action) => {
       await queryClient.cancelQueries({ queryKey: key, exact: true });
-      if (firebaseAuth?.currentUser?.uid !== user.uid) return;
       queryClient.setQueryData(key, saved);
       if (action.kind === 'edit') setEditing(false);
       if (action.kind === 'restore') setHistoryOpen(false);
@@ -51,7 +49,6 @@ export default function BriefWorkspace({ project, user, run }: { project: Projec
     onSuccess: async (queued) => {
       const runKey = ['projects', user.uid, project.id, 'analysis'];
       await queryClient.cancelQueries({ queryKey: runKey, exact: true });
-      if (firebaseAuth?.currentUser?.uid !== user.uid) return;
       queryClient.setQueryData(runKey, queued);
       setRefining(false);
       setUpdate('');

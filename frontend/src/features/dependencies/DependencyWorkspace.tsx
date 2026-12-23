@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { User } from 'firebase/auth';
+import type { Workspace } from '../../api/workspace';
 import { Printer } from 'lucide-react';
 import { useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
@@ -7,7 +7,6 @@ import { dependencyApi } from '../../api/dependencies';
 import type { Brief } from '../../api/briefs';
 import type { Project } from '../../api/projects';
 import { Button } from '../../components/Button';
-import { firebaseAuth } from '../auth/firebase';
 import { GraphView } from './GraphView';
 
 const compact = '(max-width: 680px)';
@@ -18,7 +17,7 @@ function subscribe(callback: () => void) {
 }
 
 export default function DependencyWorkspace({ project, user, brief, refresh }: {
-  project: Project; user: User; brief: Brief; refresh: () => void;
+  project: Project; user: Workspace; brief: Brief; refresh: () => void;
 }) {
   const queryClient = useQueryClient();
   const narrow = useSyncExternalStore(subscribe, () => window.matchMedia(compact).matches);
@@ -28,7 +27,6 @@ export default function DependencyWorkspace({ project, user, brief, refresh }: {
     mutationFn: () => dependencyApi.generate(user, project.id),
     onSuccess: async (saved) => {
       await queryClient.cancelQueries({ queryKey: key, exact: true });
-      if (firebaseAuth?.currentUser?.uid !== user.uid) return;
       if (saved.brief_version !== brief.version || saved.run_id !== brief.run_id) {
         refresh();
         return;

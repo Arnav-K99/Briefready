@@ -4,32 +4,31 @@ import { lazy, Suspense, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { projectApi } from '../../api/projects';
 import { Button } from '../../components/Button';
-import { useAuth } from '../auth/AuthProvider';
+import { browserWorkspace } from '../../api/workspace';
 
 const ProjectAnalysis = lazy(() => import('../analysis/ProjectAnalysis').then(({ ProjectAnalysis }) => ({ default: ProjectAnalysis })));
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
 export function Projects() {
-  const { user } = useAuth();
+  const user = browserWorkspace;
   const queryClient = useQueryClient();
   const [action, setAction] = useState<{ id: string; kind: 'rename' | 'delete' } | null>(null);
   const [title, setTitle] = useState('');
   const mutation = useMutation({
     mutationFn: (edit: { id: string; kind: 'rename' | 'delete' }) => edit.kind === 'rename'
-      ? projectApi.rename(user!, edit.id, title.trim())
-      : projectApi.remove(user!, edit.id),
+      ? projectApi.rename(user, edit.id, title.trim())
+      : projectApi.remove(user, edit.id),
     onSuccess: async () => {
       setAction(null);
-      await queryClient.invalidateQueries({ queryKey: ['projects', user?.uid] });
+      await queryClient.invalidateQueries({ queryKey: ['projects', user.uid] });
     },
   });
   const list = useInfiniteQuery({
-    queryKey: ['projects', user?.uid, 'list'],
-    queryFn: ({ pageParam, signal }) => projectApi.list(user!, pageParam, signal),
+    queryKey: ['projects', user.uid, 'list'],
+    queryFn: ({ pageParam, signal }) => projectApi.list(user, pageParam, signal),
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => lastPage.next_cursor,
-    enabled: Boolean(user),
   });
   const projects = list.data?.pages.flatMap((page) => page.items) ?? [];
   return (
@@ -103,13 +102,13 @@ export function Projects() {
 }
 
 export function SavedProject() {
-  const { user } = useAuth();
+  const user = browserWorkspace;
   const { projectId = '' } = useParams();
   const validId = /^[a-f0-9]{32}$/.test(projectId);
   const project = useQuery({
-    queryKey: ['projects', user?.uid, projectId],
-    queryFn: ({ signal }) => projectApi.get(user!, projectId, signal),
-    enabled: Boolean(user) && validId,
+    queryKey: ['projects', user.uid, projectId],
+    queryFn: ({ signal }) => projectApi.get(user, projectId, signal),
+    enabled: validId,
   });
   return (
     <>
@@ -117,7 +116,7 @@ export function SavedProject() {
       {(!validId || project.isError) && (
         <p role="alert" className="surface p-5">{project.error?.message ?? 'This project could not be found.'}</p>
       )}
-      {project.data && user && (
+      {project.data && (
         <Suspense fallback={<p role="status">Checking analysis…</p>}>
           <ProjectAnalysis key={`${user.uid}:${project.data.id}`} project={project.data} user={user} />
         </Suspense>

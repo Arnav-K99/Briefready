@@ -1,4 +1,4 @@
-import type { User } from 'firebase/auth';
+import type { Workspace } from './workspace';
 import { api } from './projects';
 
 export interface GraphEvidence {
@@ -33,10 +33,10 @@ export interface DependencyGraph {
 }
 
 export const dependencyApi = {
-  get(user: User, projectId: string, signal: AbortSignal) {
+  get(user: Workspace, projectId: string, signal: AbortSignal) {
     return api<DependencyGraph | null>(user, `/dependency-graph/${encodeURIComponent(projectId)}`, { signal });
   },
-  generate(user: User, projectId: string) {
+  generate(user: Workspace, projectId: string) {
     return api<DependencyGraph>(user, '/dependency-graph/generate', {
       method: 'POST', body: JSON.stringify({ project_id: projectId }),
     });

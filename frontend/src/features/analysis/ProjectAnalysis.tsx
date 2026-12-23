@@ -1,6 +1,6 @@
 import { analysisProviderName } from '../../api/analysis';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { User } from 'firebase/auth';
+import type { Workspace } from '../../api/workspace';
 import { CircleAlert, LoaderCircle } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { lazy, Suspense, useEffect, useRef } from 'react';
@@ -10,7 +10,6 @@ import type { AnalysisAction } from '../../api/analysis';
 import type { Project } from '../../api/projects';
 import { Button } from '../../components/Button';
 import { showRound3Features } from '../../app/roundFeatures';
-import { firebaseAuth } from '../auth/firebase';
 import { SourcePreview } from '../intake/SourcePreview';
 import { ConflictForm } from './ConflictCard';
 import { briefKey, useBrief } from '../brief/useBrief';
@@ -28,7 +27,7 @@ const stageLabel = {
 };
 const analysisStages = Object.keys(stageLabel) as Array<keyof typeof stageLabel>;
 
-export function ProjectAnalysis({ project, user }: { project: Project; user: User }) {
+export function ProjectAnalysis({ project, user }: { project: Project; user: Workspace }) {
   const queryClient = useQueryClient();
   const [search] = useSearchParams();
   const brief = useBrief(user, showRound3Features ? project.id : undefined);
@@ -55,7 +54,7 @@ export function ProjectAnalysis({ project, user }: { project: Project; user: Use
     },
     onSuccess: async (run) => {
       await queryClient.cancelQueries({ queryKey: key, exact: true });
-      if (firebaseAuth?.currentUser?.uid === user.uid) queryClient.setQueryData(key, run);
+      queryClient.setQueryData(key, run);
     },
   });
 

@@ -1,4 +1,4 @@
-import type { User } from 'firebase/auth';
+import type { Workspace } from './workspace';
 import { api } from './projects';
 import type { Evidence } from './specification';
 
@@ -20,10 +20,10 @@ export type SrsDocument = {
 };
 
 export const srsApi = {
-  get(user: User, projectId: string, signal: AbortSignal) {
+  get(user: Workspace, projectId: string, signal: AbortSignal) {
     return api<SrsDocument | null>(user, `/srs/${encodeURIComponent(projectId)}`, { signal });
   },
-  generate(user: User, projectId: string) {
+  generate(user: Workspace, projectId: string) {
     return api<SrsDocument>(user, '/srs/generate', {
       method: 'POST', body: JSON.stringify({ project_id: projectId }),
     });

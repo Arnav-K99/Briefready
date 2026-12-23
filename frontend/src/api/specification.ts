@@ -1,4 +1,4 @@
-import type { User } from 'firebase/auth';
+import type { Workspace } from './workspace';
 import type { AnalysisRun } from './analysis';
 import { api } from './projects';
 
@@ -45,10 +45,10 @@ export type Change =
   | ({ kind: 'recommendation'; recommendation_id: string } & Review);
 
 export const specificationApi = {
-  get(user: User, projectId: string, signal: AbortSignal) {
+  get(user: Workspace, projectId: string, signal: AbortSignal) {
     return api<Specification>(user, `/specification/${encodeURIComponent(projectId)}`, { signal });
   },
-  write(user: User, projectId: string, spec: Specification, change: Change) {
+  write(user: Workspace, projectId: string, spec: Specification, change: Change) {
     const { kind, ...payload } = change;
     const paths = {
       responses: '/client-responses', deliverable: '/specification/deliverables',
@@ -59,7 +59,7 @@ export const specificationApi = {
       body: JSON.stringify({ project_id: projectId, run_id: spec.run_id, revision: spec.revision, ...payload }),
     });
   },
-  rerun(user: User, projectId: string, spec: Specification, key: string) {
+  rerun(user: Workspace, projectId: string, spec: Specification, key: string) {
     return api<AnalysisRun>(user, '/client-responses/reanalyze', {
       method: 'POST',
       headers: { 'Idempotency-Key': key },
