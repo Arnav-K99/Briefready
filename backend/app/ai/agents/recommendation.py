@@ -1,8 +1,8 @@
 import re
 
-from ..models import Gap, Recommendation, RecommendationSet, Requirement
+from ..models import Gap, Recommendation, RecommendationCandidate, RecommendationSet, Requirement
 from ..provider import Model
-from ..validation import InvalidAgentOutput, stable_id, unique
+from ..validation import InvalidAgentOutput, stable_id
 from .common import structured
 
 
@@ -32,26 +32,46 @@ _STARTING_POINTS = (
 )
 
 
+def _fingerprint(text: str) -> str:
+    return " ".join(re.findall(r"\w+", text.casefold()))
+
+
 async def recommend(model: Model, requirements: list[Requirement], gaps: list[Gap]) -> list[Recommendation]:
-    targets = {item.id for item in requirements} | {item.id for item in gaps}
+    targets = [item.id for item in requirements if item.status == "unclear"]
+    targets.extend(item.id for item in gaps)
+    recommendations: list[Recommendation] = []
+    titles: set[str] = set()
+    actions: set[str] = set()
+    for start in range(0, len(targets), 10):
+        batch = targets[start:start + 10]
 
-    def validate(output: RecommendationSet) -> None:
-        if any(item.requirement_id not in targets for item in output.recommendations):
-            raise InvalidAgentOutput("Use a supplied requirement or gap ID.")
-        unique((item.requirement_id, item.title.casefold()) for item in output.recommendations)
+        def validate(output: RecommendationSet) -> None:
+            items = output.recommendations
+            if len(items) != len(batch) or {item.requirement_id for item in items} != set(batch):
+                raise InvalidAgentOutput("Return exactly one recommendation for every requested target ID.")
+            batch_titles = [_fingerprint(item.title) for item in items]
+            batch_actions = [_fingerprint(item.explanation) for item in items]
+            if (len(set(batch_titles)) != len(items) or len(set(batch_actions)) != len(items)
+                    or titles.intersection(batch_titles) or actions.intersection(batch_actions)):
+                raise InvalidAgentOutput("Each requested decision needs a distinct title and proposed action.")
+            if any(not offers_concrete_choice(item) for item in items):
+                raise InvalidAgentOutput("Give concrete proposed decisions. Do not defer or omit them.")
 
-    output = await structured(model, "recommendation", RecommendationSet, {
-        "requirements": [item.model_dump() for item in requirements],
-        "gaps": [item.model_dump() for item in gaps],
-    }, validate)
-    recommendations = [
-        Recommendation(
-            id=stable_id("REC", item.requirement_id, item.title.casefold()),
-            **item.model_dump(),
-        )
-        for item in output.recommendations
-    ]
-    return cover_open_decisions(requirements, gaps, recommendations)
+        output = await structured(model, "recommendation", RecommendationSet, {
+            "requirements": [item.model_dump() for item in requirements],
+            "gaps": [item.model_dump() for item in gaps if item.id in batch],
+            "target_ids": batch,
+            "previous_choices": [
+                {"title": item.title, "explanation": item.explanation} for item in recommendations
+            ],
+        }, validate)
+        for item in output.recommendations:
+            titles.add(_fingerprint(item.title))
+            actions.add(_fingerprint(item.explanation))
+            recommendations.append(Recommendation(
+                id=stable_id("REC", item.requirement_id, item.title.casefold()), **item.model_dump(),
+            ))
+    return recommendations
 
 
 _DEFERRAL_TITLE = re.compile(
@@ -63,7 +83,7 @@ _DEFERRAL_EXPLANATION = re.compile(
 )
 
 
-def offers_concrete_choice(item: Recommendation) -> bool:
+def offers_concrete_choice(item: RecommendationCandidate) -> bool:
     return not (_DEFERRAL_TITLE.search(item.title) or _DEFERRAL_EXPLANATION.search(item.explanation))
 
 
@@ -88,8 +108,8 @@ def cover_open_decisions(
             # Re-evaluate previously persisted fallbacks against the stricter decision match.
             continue
         if item.requirement_id in visible_targets:
-            title = " ".join(re.findall(r"\w+", item.title.casefold()))
-            action = " ".join(re.findall(r"\w+", item.explanation.casefold()))
+            title = _fingerprint(item.title)
+            action = _fingerprint(item.explanation)
             if title in titles or action in actions:
                 continue
             titles.add(title)
@@ -101,8 +121,8 @@ def cover_open_decisions(
         if target in covered:
             continue
         for pattern, name, explanation, benefit, trade_offs in _STARTING_POINTS:
-            name_key = " ".join(re.findall(r"\w+", name.casefold()))
-            action_key = " ".join(re.findall(r"\w+", explanation.casefold()))
+            name_key = _fingerprint(name)
+            action_key = _fingerprint(explanation)
             if not re.fullmatch(pattern, title.strip(), re.I) or name_key in titles or action_key in actions:
                 continue
             result.append(Recommendation(

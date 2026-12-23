@@ -69,14 +69,24 @@ class ScriptedModel:
         else:
             assert "BriefReady's Recommendation Agent" in system
             stage = "recommendation"
-            output = {"recommendations": [{
-                "requirement_id": data["requirements"][0]["id"],
-                "title": "Keyboard accessibility review",
-                "explanation": "Review the listing using only the keyboard.",
-                "reason": "The listing should be accessible.",
-                "benefit": "Finds focus and navigation issues.",
-                "trade_offs": "Adds review time.",
-            }]}
+            output = {"recommendations": [
+                {"requirement_id": item["id"], "title": ("Keyboard accessibility review" if item["title"] == "Vendor listing"
+                           else f"Review {item['title']}"),
+                 "explanation": ("Review the listing using only the keyboard." if item["title"] == "Vendor listing"
+                                 else f"Review the test baseline for {item['title']}."),
+                 "reason": "The listing should be accessible.", "benefit": "Finds navigation issues.",
+                 "trade_offs": "Adds review time."}
+                for item in data["requirements"] if item["id"] in data["target_ids"]
+            ]}
+            output["recommendations"].extend(
+                {"requirement_id": gap["id"], "title": f"Choose {gap['decision']}",
+                 "explanation": ("Use WCAG AA as the accessibility acceptance criterion."
+                                 if gap["decision"] == "Acceptance criteria"
+                                 else f"Use this test baseline for {gap['decision']}."),
+                 "reason": gap["reason"], "benefit": "Provides a concrete baseline.",
+                 "trade_offs": "Requires client review."}
+                for gap in data["gaps"] if gap["id"] in data["target_ids"]
+            )
             if self.fault == "approval":
                 output["recommendations"][0]["approval_state"] = "confirmed_by_client"
         self.calls.append(stage)
@@ -106,6 +116,7 @@ def test_four_agents_validate_evidence_and_classify():
     assert result.deliverables[0].status == "to_be_confirmed"
     assert result.recommendations[0].approval_state == "proposed"
     assert result.recommendations[0].requirement_id == item.id
+    assert {tip.requirement_id for tip in result.recommendations} == {item.id, *(gap.id for gap in result.gaps)}
     anchor = result.evidence_locations[0]
     assert REQUEST[anchor.start:anchor.end] == anchor.quote
     assert invoke(ScriptedModel())[0].requirements[0].id == item.id
@@ -138,6 +149,26 @@ def test_fenced_json_and_schema_feedback_allow_analysis_to_continue():
     result, stages = invoke(RepairableModel())
     assert result.requirements
     assert stages == ["extractor", "skeptic", "gap_finder", "recommendation"]
+
+
+def test_recommendation_retries_when_model_omits_a_card():
+    class IncompleteModel(ScriptedModel):
+        async def complete(self, system, payload):
+            raw = await super().complete(system, payload)
+            data = json.loads(payload)
+            if "Recommendation Agent" not in system or data.get("validation_feedback"):
+                return raw
+            output = json.loads(raw)
+            output["recommendations"].pop()
+            return json.dumps(output)
+
+    model = IncompleteModel()
+    result, _ = invoke(model)
+    assert model.calls.count("recommendation") == 2
+    assert {tip.requirement_id for tip in result.recommendations} == {
+        *(item.id for item in result.requirements if item.status == "unclear"),
+        *(gap.id for gap in result.gaps),
+    }
 
 
 def test_extractor_restores_unique_verbatim_evidence():

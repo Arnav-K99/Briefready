@@ -24,16 +24,9 @@ class SpecificationModel(ScriptedModel):
         if not sources and "Recommendation Agent" in system:
             if any(item["title"] == "Vendor listing" for item in data["requirements"]):
                 result = json.loads(await super().complete(system, payload))
-                for gap in data.get("gaps", []):
-                    if gap["status"] == "missing":
-                        result["recommendations"].append({
-                            "requirement_id": gap["id"],
-                            "title": "Use WCAG AA for the listing",
-                            "explanation": ANSWER,
-                            "reason": "The listing needs a measurable accessibility target.",
-                            "benefit": "Provides clear acceptance criteria.",
-                            "trade_offs": "Requires accessibility verification.",
-                        })
+                for tip in result["recommendations"]:
+                    if tip["explanation"] == ANSWER:
+                        tip["title"] = "Use WCAG AA for the listing"
                 return json.dumps(result)
             return await self.phase4.complete(system, payload)
         responses = [item for item in sources if item["id"].startswith("response-")]
