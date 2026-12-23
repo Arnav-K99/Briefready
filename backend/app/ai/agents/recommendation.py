@@ -7,16 +7,16 @@ from .common import structured
 
 
 _STARTING_POINTS = (
-    (r"\b(?:payment|checkout)\b", "Use hosted checkout",
+    (r"(?:payment (?:methods?|gateway(?: selection)?)|checkout provider)", "Use hosted checkout",
      "Use a single hosted checkout provider for the first release. The owner can choose the provider based on location and available payment methods.",
      "Keeps payment details with the provider.", "Requires a provider account and its checkout flow."),
-    (r"\b(?:delivery|fulfill?ment|pickup|shipping)\b", "Let the owner configure fulfillment",
+    (r"(?:delivery (?:area|options)|shipping options|pickup options|fulfil(?:l)?ment options)", "Let the owner configure fulfillment",
      "Let the owner publish available pickup times or configure the delivery area and fees before enabling those options at checkout.",
      "Customers only see fulfillment options the owner can provide.", "The owner must configure those options before accepting orders."),
-    (r"\b(?:menu|catalog(?:ue)?|products?|variants|inventory)\b", "Use an owner-managed catalog",
+    (r"(?:menu items|product catalog(?:ue)?(?: structure)?|catalog(?:ue)? items)", "Use an owner-managed catalog",
      "Publish an owner-managed list of items with names, prices and availability. Start with one listing per sellable item.",
      "Lets customers see what they can order.", "The owner needs to keep prices and availability current."),
-    (r"\b(?:orders?|ordering|basket|cart)\b", "Allow guest ordering",
+    (r"(?:guest ordering|ordering flow|customer accounts? for ordering)", "Allow guest ordering",
      "Let customers place an order without creating an account. Ask for the contact information needed to confirm the order.",
      "Reduces the steps needed to place an order.", "Customers cannot see account-based order history."),
 )
@@ -60,26 +60,47 @@ def offers_concrete_choice(item: Recommendation) -> bool:
 def cover_open_decisions(
     requirements: list[Requirement], gaps: list[Gap], recommendations: list[Recommendation],
 ) -> list[Recommendation]:
-    recommendations = [item for item in recommendations if offers_concrete_choice(item)]
-    covered = {item.requirement_id for item in recommendations}
-    open_targets = {item.id: (item.decision, item.question) for item in gaps}
+    open_targets = {item.id: item.decision for item in gaps}
     open_targets.update({
-        item.id: (item.title, item.description) for item in requirements if item.status == "unclear"
+        item.id: item.title for item in requirements if item.status == "unclear"
         and not any(item.id in gap.related_requirement_ids for gap in gaps)
     })
-    for target, (title, context) in open_targets.items():
+    visible_targets = set(open_targets) | {item.id for item in requirements if item.status == "unclear"}
+    templates = {explanation: name for _, name, explanation, _, _ in _STARTING_POINTS}
+    result = []
+    covered = set()
+    titles = set()
+    actions = set()
+    for item in recommendations:
+        if not offers_concrete_choice(item):
+            continue
+        if templates.get(item.explanation) == item.title:
+            # Re-evaluate previously persisted fallbacks against the stricter decision match.
+            continue
+        if item.requirement_id in visible_targets:
+            title = " ".join(re.findall(r"\w+", item.title.casefold()))
+            action = " ".join(re.findall(r"\w+", item.explanation.casefold()))
+            if title in titles or action in actions:
+                continue
+            titles.add(title)
+            actions.add(action)
+            covered.add(item.requirement_id)
+        result.append(item)
+
+    for target, title in open_targets.items():
         if target in covered:
             continue
-        suggestion = next((
-            item for item in _STARTING_POINTS if re.search(item[0], title, re.I)
-        ), None) or next((
-            item for item in _STARTING_POINTS if re.search(item[0], context, re.I)
-        ), None)
-        if suggestion:
-            _, name, explanation, benefit, trade_offs = suggestion
-            recommendations.insert(0, Recommendation(
+        for pattern, name, explanation, benefit, trade_offs in _STARTING_POINTS:
+            name_key = " ".join(re.findall(r"\w+", name.casefold()))
+            action_key = " ".join(re.findall(r"\w+", explanation.casefold()))
+            if not re.fullmatch(pattern, title.strip(), re.I) or name_key in titles or action_key in actions:
+                continue
+            result.append(Recommendation(
                 id=stable_id("REC", target, name.casefold()), requirement_id=target,
                 title=name, explanation=explanation, reason=f"Provides a starting choice for {title}.",
                 benefit=benefit, trade_offs=trade_offs,
             ))
-    return recommendations
+            titles.add(name_key)
+            actions.add(action_key)
+            break
+    return result

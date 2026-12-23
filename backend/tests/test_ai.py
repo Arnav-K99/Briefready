@@ -493,6 +493,30 @@ def test_missing_food_shop_decisions_have_actionable_suggestions_on_saved_result
     ]
     assert reviewed.gaps == gaps
 
+def test_recommendations_do_not_repeat_checkout_across_unrelated_decisions():
+    from app.ai.agents.recommendation import cover_open_decisions
+
+    result, _ = invoke(ScriptedModel())
+    gaps = [
+        result.gaps[0].model_copy(update={
+            "id": f"GAP-{i}", "decision": decision,
+            "question": "What details are needed for checkout?",
+        })
+        for i, decision in enumerate(("Payment method", "Refund policy", "Receipt content", "Payment gateway"))
+    ]
+    fallback, = cover_open_decisions([], gaps, [])
+    assert fallback.requirement_id == gaps[0].id
+    stale = fallback.model_copy(update={"id": "REC-old", "requirement_id": gaps[1].id})
+    refund = fallback.model_copy(update={
+        "id": "REC-refund", "requirement_id": gaps[1].id, "title": "Refund within seven days",
+        "explanation": "Allow refund requests within seven days of purchase.",
+    })
+    duplicate = refund.model_copy(update={
+        "id": "REC-duplicate", "requirement_id": gaps[2].id, "title": "Seven-day refunds",
+    })
+    assert cover_open_decisions([], gaps, [stale, refund, duplicate]) == [refund, fallback]
+
+
 def test_required_topics_stop_appearing_when_confirmed():
     from app.brief.document import generate_document
 

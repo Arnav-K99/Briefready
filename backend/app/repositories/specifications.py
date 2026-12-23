@@ -89,10 +89,11 @@ def restore_review_links(run: dict, draft: dict, get_parent) -> dict:
 def reviewed_analysis(analysis: Analysis, reviews: dict) -> Analysis:
     if analysis.contradictions:
         return analysis
+    accepted = accepted_recommendations(analysis, reviews)
     analysis = analysis.model_copy(update={
         "recommendations": cover_open_decisions(analysis.requirements, analysis.gaps, analysis.recommendations),
     })
-    accepted = accepted_recommendations(analysis, reviews)
+    accepted.update(accepted_recommendations(analysis, reviews))
     confirmed = {}
     accepted_gaps = {}
     recommendations = {item.id: item for item in analysis.recommendations}
