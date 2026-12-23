@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Save } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { projectApi } from '../../api/projects';
 import { Button } from '../../components/Button';
@@ -24,6 +24,13 @@ export function RequestReview() {
     }, key),
   });
 
+  const [slowSave, setSlowSave] = useState(false);
+  useEffect(() => {
+    if (!save.isPending) return;
+    const timer = window.setTimeout(() => setSlowSave(true), 3_000);
+    return () => window.clearTimeout(timer);
+  }, [save.isPending]);
+
   function saveProject(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!user || sample || !request.trim() || save.isPending) return;
@@ -37,6 +44,7 @@ export function RequestReview() {
     if (lastSave.current?.title !== title) {
       lastSave.current = { title, key: crypto.randomUUID().replaceAll('-', '') };
     }
+    setSlowSave(false);
     save.mutate(lastSave.current, {
       onSuccess: (project) => {
         if (firebaseAuth?.currentUser?.uid !== user.uid) return;
@@ -74,6 +82,7 @@ export function RequestReview() {
           <Button type="submit" variant="primary" disabled={save.isPending}>
             <Save size={16} aria-hidden="true" />{save.isPending ? 'Saving project…' : 'Save project'}
           </Button>
+          {save.isPending && slowSave && <p role="status">Still connecting to the project service. Keep this tab open while your project saves.</p>}
           {save.isError && <p className="field-error" role="alert">{save.error.message}</p>}
         </form>
       )}

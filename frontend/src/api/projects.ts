@@ -28,6 +28,16 @@ export class ApiError extends Error {
 
 const baseUrl = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
 
+export function warmProjectService() {
+  if (!baseUrl) return;
+  // Start the hosting instance while the visitor is writing their request.
+  void fetch(`${baseUrl}/health`, {
+    mode: 'no-cors',
+    cache: 'no-store',
+    signal: AbortSignal.timeout(75_000),
+  }).catch(() => {});
+}
+
 export async function api<T>(user: User, path: string, options: RequestInit = {}): Promise<T> {
   if (!baseUrl) throw new ApiError(503, 'The saved projects service is not configured.');
   let token: string;
@@ -55,6 +65,9 @@ export async function api<T>(user: User, path: string, options: RequestInit = {}
       },
     });
   } catch (error) {
+    if (options.signal?.reason?.name === 'TimeoutError') {
+      throw new ApiError(504, 'Saving took too long. Your draft is still here. Try saving again.');
+    }
     if (options.signal?.aborted) throw error;
     throw new ApiError(503, 'Could not reach saved projects. Check your connection and try again.');
   }
@@ -87,6 +100,7 @@ export const projectApi = {
       method: 'POST',
       body: JSON.stringify(draft),
       headers: { 'Idempotency-Key': idempotencyKey },
+      signal: AbortSignal.timeout(75_000),
     });
   },
 };
