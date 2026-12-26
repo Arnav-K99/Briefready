@@ -1,4 +1,4 @@
-import { analysisProviderName } from '../../api/analysis';
+import { analysisProviderName, groqZdr, zdrNotice } from '../../api/analysis';
 import { useEffect, useId, useState } from 'react';
 import type { AnalysisRun, Category, ClarificationAnswer, Contradiction } from '../../api/analysis';
 import type { Project } from '../../api/projects';
@@ -110,6 +110,7 @@ export function ConflictForm({ run, project, busy, error, onSubmit }: {
       ))}
       <div className="surface p-5">
         <p id={helpId}>Save the entered answers and send them with the request and previous clarifications to {analysisProviderName} for re-analysis.</p>
+        {groqZdr && <p className="text-muted">{zdrNotice}</p>}
         <Button type="submit" variant="primary" className="mt-3" disabled={busy || !canRecheck} aria-describedby={helpId}>
           {busy ? 'Saving clarifications…' : 'Recheck saved clarifications'}
         </Button>

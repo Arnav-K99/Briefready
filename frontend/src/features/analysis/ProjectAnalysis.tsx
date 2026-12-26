@@ -1,4 +1,4 @@
-import { analysisProviderName } from '../../api/analysis';
+import { analysisProviderName, groqZdr, zdrNotice } from '../../api/analysis';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { User } from 'firebase/auth';
 import { CircleAlert, LoaderCircle } from 'lucide-react';
@@ -146,6 +146,7 @@ export function ProjectAnalysis({ project, user }: { project: Project; user: Use
 
   function start(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (groqZdr && !window.confirm(zdrNotice + '\n\nSend to Groq for analysis?')) return;
     submit.mutate(run ? { kind: 'retry', runId: run.id } : { kind: 'start' });
   }
 
@@ -160,6 +161,7 @@ export function ProjectAnalysis({ project, user }: { project: Project; user: Use
           <input type="checkbox" name="allowExternalProcessing" required />
           <span>Send the client’s request, supporting documents and any saved clarifications to {analysisProviderName} for analysis.</span>
         </label>
+        {groqZdr && <p className="text-muted">{zdrNotice}</p>}
         {submit.isError && (
           <>
             <p className="field-error" role="alert">{submit.error.message}</p>

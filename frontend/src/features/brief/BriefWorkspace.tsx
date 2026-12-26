@@ -1,4 +1,4 @@
-import { analysisProviderName } from '../../api/analysis';
+import { analysisProviderName, groqZdr, zdrNotice } from '../../api/analysis';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { User } from 'firebase/auth';
 import { Copy, PencilLine, Printer } from 'lucide-react';
@@ -143,6 +143,7 @@ export default function BriefWorkspace({ project, user, run }: { project: Projec
                 value={update} onChange={(event) => setUpdate(event.target.value)} disabled={busy} />
               <label className="analysis-consent"><input type="checkbox" name="allowExternalProcessing" required />
                 <span>Send the request and client update to {analysisProviderName} for re-analysis.</span></label>
+                {groqZdr && <p className="text-muted">{zdrNotice}</p>}
               {refine.isError && <p className="field-error" role="alert">{refine.error.message}</p>}
               <div className="spec-actions"><Button type="submit" variant="primary" disabled={busy}>{busy ? 'Submitting…' : 'Submit client update'}</Button>
                 <Button disabled={busy} onClick={() => { refine.reset(); setRefining(false); setUpdate(''); }}>Cancel update</Button></div>

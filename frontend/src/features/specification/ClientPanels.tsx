@@ -1,4 +1,4 @@
-import { analysisProviderName } from '../../api/analysis';
+import { analysisProviderName, groqZdr, zdrNotice } from '../../api/analysis';
 import { useEffect, useState } from 'react';
 import { Link, useBlocker, useLocation } from 'react-router-dom';
 import type { Change, QuestionEntry } from '../../api/specification';
@@ -113,6 +113,7 @@ export function ClientResponses({ entries, busy, canRerunWithoutAnswers, onSave,
             void onRerun(changed).then(() => setEdits({})).catch(() => {});
           }}>
             <p id="response-processing-note">Re-analysis sends the request and saved client responses to {analysisProviderName}.</p>
+            {groqZdr && <p className="text-muted">{zdrNotice}</p>}
             <Button type="submit" variant="primary" aria-describedby="response-processing-note" disabled={busy || !canReanalyze}>
               {busy ? 'Submitting…' : 'Re-analyse responses'}
             </Button>

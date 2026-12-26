@@ -259,6 +259,10 @@ class GroqFallback:
 
 def configured_provider():
     name = environ.get("AI_PROVIDER", "nvidia").strip().lower()
+    if name == "groq-zdr":
+        if environ.get("GROQ_ZDR_CONFIRMED", "").strip().lower() != "true":
+            raise RuntimeError("Enable ZDR in Groq Data Controls for this key’s organization, then set GROQ_ZDR_CONFIRMED=true.")
+        return Groq(GroqConfig.from_env())
     if name == "groq":
         primary = GroqConfig.from_env()
         selection = environ.get("GROQ_FALLBACK", "gemini").strip().lower()
@@ -276,4 +280,4 @@ def configured_provider():
     if name == "nvidia":
         config = NVIDIAConfig.from_env()
         return NVIDIA(config) if config else None
-    raise RuntimeError("AI_PROVIDER must be nvidia or groq.")
+    raise RuntimeError("AI_PROVIDER must be nvidia, groq, or groq-zdr.")

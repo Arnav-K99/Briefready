@@ -657,3 +657,22 @@ def test_scope_change_can_reduce_review_below_the_initial_minimum():
                                  progress, previous=old, new_source_ids={update.id}))
     assert any(item.kind == "scope" and item.status == "confirmed" for item in result.requirements)
     assert len(result.requirements) + len(result.gaps) < 7
+
+def test_zdr_requires_confirmation_and_never_configures_fallback(monkeypatch):
+    from app.ai.provider import Groq, configured_provider
+
+    monkeypatch.setenv("AI_PROVIDER", "groq-zdr")
+    monkeypatch.setenv("GROQ_API_KEY", "test-key")
+    monkeypatch.setenv("GROQ_FALLBACK", "nvidia")
+    monkeypatch.setenv("NVIDIA_API_KEY", "test-fallback-key")
+    monkeypatch.delenv("GROQ_ZDR_CONFIRMED", raising=False)
+
+    with pytest.raises(RuntimeError, match="Enable ZDR"):
+        configured_provider()
+
+    monkeypatch.setenv("GROQ_ZDR_CONFIRMED", "true")
+    provider = configured_provider()
+    try:
+        assert type(provider) is Groq
+    finally:
+        asyncio.run(provider.close())

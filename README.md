@@ -109,6 +109,8 @@ set +a
 
 To enable live inference locally, create a git-ignored `backend/.env` and set `AI_PROVIDER` and the corresponding provider key. For Groq with NVIDIA fallback, set `AI_PROVIDER=groq`, `GROQ_FALLBACK=nvidia`, and both provider keys. Load only synthetic client requests when testing a hosted provider.
 
+For provider zero data retention, enable ZDR in [Groq Data Controls](https://console.groq.com/settings/data-controls) for the organization that owns the key. Set `AI_PROVIDER=groq-zdr`, `GROQ_ZDR_CONFIRMED=true`, and `GROQ_API_KEY` in the backend environment, then set `VITE_ANALYSIS_PROVIDER=groq-zdr` in the frontend environment. The confirmation variable attests to the Groq setting. This mode sends inference requests exclusively to Groq. Saved projects and analysis results remain in Firestore.
+
 Start the frontend in a third terminal:
 
 ```sh

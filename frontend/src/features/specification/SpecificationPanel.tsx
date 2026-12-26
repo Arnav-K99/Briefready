@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, ChevronDown, CircleCheck, CircleHelp, CircleMinus, Copy as CopyIcon, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
-import { analysisProviderName } from '../../api/analysis';
+import { analysisProviderName, groqZdr, zdrNotice } from '../../api/analysis';
 import type { Project } from '../../api/projects';
 import type { Change, Evidence, Priority, Recommendation, Review, Specification, Status } from '../../api/specification';
 import { Button } from '../../components/Button';
@@ -82,6 +82,7 @@ export function SpecificationPanel({ spec, project, busy, onEdit, onRerun, copy 
           <Link className="button button--primary" to="?view=brief">Project Brief<ArrowRight size={16} aria-hidden="true" /></Link>
         </div>
         <p id="spec-processing-note">Re-analysis shares the request and answers with {analysisProviderName}.</p>
+        {groqZdr && <p className="text-muted">{zdrNotice}</p>}
       </div>
       <div className="spec-status-overview spec-compact-filters" role="group" aria-label="Filter requirements by status">
         {groups.map(({ status, count }) => {
