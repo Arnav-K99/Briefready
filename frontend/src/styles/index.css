@@ -619,9 +619,18 @@
 .client-calendar-days button[data-in-range='true'] {
   opacity: 1; border-block-color: var(--action); background: var(--action-soft);
 }
-.client-calendar-days button[data-range-start='true'] { border-inline-start-color: var(--action); }
+.client-calendar-days button[data-range-start='true'] {
+  border-inline-start-color: var(--action);
+  border-start-start-radius: var(--control-radius);
+  border-end-start-radius: var(--control-radius);
+}
 .client-calendar-days button[aria-current='date'] { font-weight: 750; text-decoration: underline; }
-.client-calendar-days button[aria-pressed='true'] { background: var(--action); color: var(--action-text); }
+.client-calendar-days button[aria-pressed='true'] {
+  background: var(--action);
+  color: var(--action-text);
+  border-start-end-radius: var(--control-radius);
+  border-end-end-radius: var(--control-radius);
+}
 .client-calendar-days button:hover:not(:disabled):not([aria-pressed='true']) { background: var(--action-soft); }
 .client-calendar-note { color: var(--text-secondary); font-size: .9rem; }
 .client-calendar-loading { font-family: monospace; }
