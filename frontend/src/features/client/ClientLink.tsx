@@ -33,7 +33,8 @@ export function ShareClientLink({ user, projectId }: { user: WorkspaceUser; proj
       method: 'POST', body: JSON.stringify({ expires_at: expiresAt }),
     }),
   });
-  const link = create.data ? new URL(`/client#${create.data.token}`, window.location.origin).href : '';
+  const clientOrigin = import.meta.env.VITE_CLIENT_LINK_ORIGIN || window.location.origin;
+  const link = create.data ? new URL(`/client#${create.data.token}`, clientOrigin).href : '';
   return <section className="surface spec-panel client-share">
     <header className="client-share-header">
       <span className="client-share-icon"><Link2 size={20} aria-hidden="true" /></span>

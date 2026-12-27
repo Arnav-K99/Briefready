@@ -1,0 +1,38 @@
+{
+  "framework": "vite",
+  "rewrites": [
+    {
+      "source": "/client-api/api/v1/client-links/answers",
+      "destination": "https://briefready-arnav-k99-api.onrender.com/api/v1/client-links/answers"
+    },
+    {
+      "source": "/client",
+      "destination": "/index.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/client",
+      "headers": [
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/client-api/:path*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
+    }
+  ],
+  "buildCommand": "VITE_API_URL=/client-api VITE_ANALYSIS_PROVIDER=groq-zdr npm run build"
+}
