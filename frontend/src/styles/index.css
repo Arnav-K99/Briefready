@@ -592,12 +592,13 @@
   .client-share-layout { grid-template-columns: minmax(270px, 2fr) minmax(0, 3fr); gap: 24px; }
 }
 .client-share-controls { min-width: 0; }
-.client-calendar-picker { position: relative; display: grid; gap: 4px; width: min(100%, 280px); }
+.client-share-action-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.client-calendar-picker { position: relative; display: grid; gap: 4px; max-width: 100%; }
 .client-calendar-picker > span { font-weight: 700; }
 .client-calendar-picker > .button { justify-content: flex-start; }
 .client-link-calendar {
   position: absolute; z-index: 5; inset-block-start: calc(100% + 6px);
-  inset-inline-start: 0; width: 100%; min-width: 0; padding: 8px;
+  inset-inline-start: 0; width: min(280px, calc(100vw - 48px)); min-width: 0; padding: 8px;
   border: 1px solid var(--divider); border-radius: var(--control-radius);
   background: var(--surface); box-shadow: var(--surface-shadow);
 }

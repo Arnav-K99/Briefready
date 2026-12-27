@@ -45,58 +45,53 @@ export function ShareClientLink({ user, projectId }: { user: WorkspaceUser; proj
     </header>
     <div className="client-share-layout">
       <div className="client-share-controls">
-        <div className="client-calendar-picker" onKeyDown={(event) => {
-          if (event.key === 'Escape' && calendarOpen) {
-            setCalendarOpen(false);
-            document.getElementById('client-end-date-trigger')?.focus();
-          }
-        }}>
-          <span id="client-end-date-label">End date of link</span>
-          <Button id="client-end-date-trigger" variant="secondary" aria-expanded={calendarOpen}
-            aria-controls={calendarOpen ? 'client-end-date-calendar' : undefined}
-            aria-describedby="client-end-date-label" disabled={create.isPending}
-            onClick={() => setCalendarOpen(!calendarOpen)}>
-            <CalendarDays size={17} aria-hidden="true" />
-            {endDate ? calendarDate.format(endDate) : 'Choose end date'}
-          </Button>
-          {calendarOpen && <fieldset id="client-end-date-calendar" className="client-link-calendar">
-          <legend className="sr-only">Choose end date</legend>
-          <div className="client-calendar-header">
-            <Button variant="quiet" aria-label="Previous month" disabled={monthOffset === 0}
-              onClick={() => setMonthOffset((offset) => offset - 1)}><ChevronLeft size={18} aria-hidden="true" /></Button>
-            <strong aria-live="polite">{calendarMonth.format(month)}</strong>
-            <Button variant="quiet" aria-label="Next month"
-              onClick={() => setMonthOffset((offset) => offset + 1)}><ChevronRight size={18} aria-hidden="true" /></Button>
+        <div className="client-share-action-row">
+          <div className="client-calendar-picker" onKeyDown={(event) => {
+            if (event.key === 'Escape' && calendarOpen) {
+              setCalendarOpen(false);
+              document.getElementById('client-end-date-trigger')?.focus();
+            }
+          }}>
+            <span id="client-end-date-label">End date of link</span>
+            <Button id="client-end-date-trigger" variant="secondary" aria-expanded={calendarOpen}
+              aria-controls={calendarOpen ? 'client-end-date-calendar' : undefined}
+              aria-describedby="client-end-date-label" disabled={create.isPending}
+              onClick={() => setCalendarOpen(!calendarOpen)}>
+              <CalendarDays size={17} aria-hidden="true" />
+              {endDate ? calendarDate.format(endDate) : 'Choose end date'}
+            </Button>
+            {calendarOpen && <fieldset id="client-end-date-calendar" className="client-link-calendar">
+            <legend className="sr-only">Choose end date</legend>
+            <div className="client-calendar-header">
+              <Button variant="quiet" aria-label="Previous month" disabled={monthOffset === 0}
+                onClick={() => setMonthOffset((offset) => offset - 1)}><ChevronLeft size={18} aria-hidden="true" /></Button>
+              <strong aria-live="polite">{calendarMonth.format(month)}</strong>
+              <Button variant="quiet" aria-label="Next month"
+                onClick={() => setMonthOffset((offset) => offset + 1)}><ChevronRight size={18} aria-hidden="true" /></Button>
+            </div>
+            <div className="client-calendar-days">
+              {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) =>
+                <span key={day} aria-hidden="true">{day}</span>)}
+              {Array.from({ length: month.getDay() }, (_, index) => <span key={index} />)}
+              {Array.from({ length: monthLength }, (_, index) => {
+                const date = new Date(month.getFullYear(), month.getMonth(), index + 1);
+                const offset = calendarDay(date) - todayDay;
+                const selected = validEndDate && offset === days;
+                const inRange = validEndDate && offset >= 0 && offset <= days;
+                return <button key={index} type="button" aria-label={calendarDate.format(date)}
+                  aria-current={offset === 0 ? 'date' : undefined} aria-pressed={selected}
+                  data-in-range={inRange} data-range-start={inRange && offset === 0}
+                  disabled={offset < 0}
+                  onClick={() => { setEndDate(date); setConfirmed(false); }}>{index + 1}</button>;
+              })}
+            </div>
+            <Button variant="secondary" disabled={!validEndDate} onClick={() => {
+              setConfirmed(true);
+              setCalendarOpen(false);
+              document.getElementById('client-end-date-trigger')?.focus();
+            }}>Done</Button>
+            </fieldset>}
           </div>
-          <div className="client-calendar-days">
-            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) =>
-              <span key={day} aria-hidden="true">{day}</span>)}
-            {Array.from({ length: month.getDay() }, (_, index) => <span key={index} />)}
-            {Array.from({ length: monthLength }, (_, index) => {
-              const date = new Date(month.getFullYear(), month.getMonth(), index + 1);
-              const offset = calendarDay(date) - todayDay;
-              const selected = validEndDate && offset === days;
-              const inRange = validEndDate && offset >= 0 && offset <= days;
-              return <button key={index} type="button" aria-label={calendarDate.format(date)}
-                aria-current={offset === 0 ? 'date' : undefined} aria-pressed={selected}
-                data-in-range={inRange} data-range-start={inRange && offset === 0}
-                disabled={offset < 0}
-                onClick={() => { setEndDate(date); setConfirmed(false); }}>{index + 1}</button>;
-            })}
-          </div>
-          <Button variant="secondary" disabled={!validEndDate} onClick={() => {
-            setConfirmed(true);
-            setCalendarOpen(false);
-            document.getElementById('client-end-date-trigger')?.focus();
-          }}>Done</Button>
-          </fieldset>}
-        </div>
-        <p className="client-calendar-note" role="status">
-          {validEndDate && endDate
-            ? `${confirmed ? 'Confirmed' : 'Selected'} · ${calendarDate.format(endDate)}`
-            : 'The link expires at the end of the selected day.'}
-        </p>
-        <div className="spec-actions">
           <Button variant="primary" disabled={!validEndDate || !confirmed || create.isPending}
             onClick={() => {
               if (!endDate) return;
@@ -108,6 +103,11 @@ export function ShareClientLink({ user, projectId }: { user: WorkspaceUser; proj
             {create.isPending ? <>Creating link <span className="client-calendar-loading" aria-hidden="true">...</span></> : 'Create link'}
           </Button>
         </div>
+        <p className="client-calendar-note" role="status">
+          {validEndDate && endDate
+            ? `${confirmed ? 'Confirmed' : 'Selected'} · ${calendarDate.format(endDate)}`
+            : 'The link expires at the end of the selected day.'}
+        </p>
         {create.isError && <p role="alert">{create.error.message}</p>}
       </div>
       {create.data && <div key={create.data.token} className="form-field client-share-result">
