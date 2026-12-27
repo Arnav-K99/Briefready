@@ -14,6 +14,7 @@ from google.auth.credentials import AnonymousCredentials
 from app.ai.provider import Model, configured_provider
 from app.api.analysis import router as analysis_router
 from app.api.body_limit import BodyLimit
+from app.api.client_links import router as client_links_router
 from app.api.briefs import router as briefs_router
 from app.api.dependency_graphs import router as dependency_graphs_router
 from app.api.projects import router
@@ -61,6 +62,7 @@ def create_app(model: Model | None = None) -> FastAPI:
             firebase_admin.delete_app(firebase)
 
     app = FastAPI(title="BriefReady API", version="0.7.0", lifespan=lifespan)
+    app.state.shared_workspace = settings.shared_workspace
     app.add_middleware(BodyLimit)
     app.add_middleware(
         CORSMiddleware,
@@ -70,6 +72,8 @@ def create_app(model: Model | None = None) -> FastAPI:
     )
     app.include_router(router)
     app.include_router(analysis_router)
+    if settings.client_links:
+        app.include_router(client_links_router)
     app.include_router(specification_router)
     app.include_router(srs_router)
     app.include_router(briefs_router)

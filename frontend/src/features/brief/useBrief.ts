@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { User } from 'firebase/auth';
+import type { WorkspaceUser as User } from '../../api/workspace';
 import { briefApi } from '../../api/briefs';
 
 export const briefKey = (uid: string | undefined, projectId: string | undefined) =>

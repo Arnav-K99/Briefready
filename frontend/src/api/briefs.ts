@@ -1,4 +1,4 @@
-import type { User } from 'firebase/auth';
+import type { WorkspaceUser as User } from './workspace';
 import type { JSONContent } from '@tiptap/react';
 import type { AnalysisRun } from './analysis';
 import { api } from './projects';

@@ -8,6 +8,7 @@ from firebase_admin.exceptions import FirebaseError
 from app.schemas import Identity
 
 bearer = HTTPBearer(auto_error=False)
+SHARED_WORKSPACE = Identity(uid="local-shared-workspace")
 
 
 def authentication_required() -> HTTPException:
@@ -22,6 +23,10 @@ def current_user(
     request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
 ) -> Identity:
+    if request.app.state.shared_workspace:
+        if request.client and request.client.host in {"127.0.0.1", "::1"}:
+            return SHARED_WORKSPACE
+        raise authentication_required()
     if credentials is None:
         raise authentication_required()
     try:

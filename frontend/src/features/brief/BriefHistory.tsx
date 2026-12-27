@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import type { User } from 'firebase/auth';
+import type { WorkspaceUser as User } from '../../api/workspace';
 import { useEffect, useRef, useState } from 'react';
 import { briefApi } from '../../api/briefs';
 import type { Brief } from '../../api/briefs';
