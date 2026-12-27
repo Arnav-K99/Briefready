@@ -2,7 +2,6 @@ from hashlib import sha256
 from itertools import islice
 from uuid import uuid4
 
-from google.api_core.exceptions import AlreadyExists
 from google.cloud import firestore
 from google.cloud.firestore_v1.base_query import FieldFilter
 
@@ -10,6 +9,10 @@ from app.schemas import Identity, Project, ProjectCreate, ProjectPage, ProjectSu
 
 
 class SaveConflict(Exception):
+    pass
+
+
+class ProjectNameTaken(Exception):
     pass
 
 
@@ -25,17 +28,19 @@ class Projects:
         # Persist actual UTF-8 size. Browsers may strip a BOM on import.
         for document in data["documents"]:
             document["size"] = len(document["text"].encode("utf-8"))
-        batch = self.db.batch()
-        batch.create(ref, {**data, "owner_uid": user.uid, "created_at": firestore.SERVER_TIMESTAMP})
         profile = self.db.collection("users").document(user.uid)
-        batch.set(profile, user.model_dump(), merge=True)
-        replay = False
-        try:
-            batch.commit(timeout=10)
-        except AlreadyExists:
-            if not key:
-                raise
-            replay = True
+
+        @firestore.transactional
+        def save(transaction):
+            profile.get(transaction=transaction)
+            if ref.get(transaction=transaction).exists:
+                return True
+            self._check_title(user.uid, payload.title, transaction)
+            transaction.create(ref, {**data, "owner_uid": user.uid, "created_at": firestore.SERVER_TIMESTAMP})
+            transaction.set(profile, {**user.model_dump(), "project_names_updated_at": firestore.SERVER_TIMESTAMP}, merge=True)
+            return False
+
+        replay = save(self.db.transaction())
 
         # Read the server timestamp from the stored document, including on replay.
         saved = self.get(user.uid, ref.id)
@@ -47,6 +52,16 @@ class Projects:
             raise SaveConflict
         return saved
 
+    def _check_title(self, uid: str, title: str, transaction, exclude_id: str | None = None):
+        normalized = title.strip().casefold()
+        projects = self.collection.where(filter=FieldFilter("owner_uid", "==", uid)).select(["title", "deleted_at"])
+        for snapshot in projects.stream(transaction=transaction, timeout=10):
+            if snapshot.id == exclude_id:
+                continue
+            project = snapshot.to_dict()
+            if not project.get("deleted_at") and project["title"].strip().casefold() == normalized:
+                raise ProjectNameTaken
+
     def get(self, uid: str, project_id: str) -> Project | None:
         snapshot = self.collection.document(project_id).get(timeout=10)
         data = snapshot.to_dict()
@@ -57,14 +72,21 @@ class Projects:
     def update(self, uid: str, project_id: str, *, title: str | None = None) -> ProjectSummary | None:
         ref = self.collection.document(project_id)
 
+        profile = self.db.collection("users").document(uid)
+
         @firestore.transactional
         def apply(transaction):
+            if title is not None:
+                profile.get(transaction=transaction)
             data = ref.get(transaction=transaction).to_dict()
             if not data or data["owner_uid"] != uid or data.get("deleted_at"):
                 return None
             if title is None:
                 transaction.update(ref, {"deleted_at": firestore.SERVER_TIMESTAMP})
             else:
+                if title.strip().casefold() != data["title"].strip().casefold():
+                    self._check_title(uid, title, transaction, exclude_id=ref.id)
+                transaction.set(profile, {"project_names_updated_at": firestore.SERVER_TIMESTAMP}, merge=True)
                 transaction.update(ref, {"title": title, "original_title": data.get("original_title", data["title"])})
             return ProjectSummary(id=ref.id, title=title or data["title"], created_at=data["created_at"])
 

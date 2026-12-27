@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query, Requ
 from pydantic import StringConstraints
 
 from app.api.auth import current_user
-from app.repositories.projects import Projects, SaveConflict
+from app.repositories.projects import ProjectNameTaken, Projects, SaveConflict
 from app.schemas import Identity, Project, ProjectCreate, ProjectPage, ProjectSummary, RequestModel
 
 router = APIRouter(prefix="/api/v1")
@@ -18,6 +18,12 @@ def repository(request: Request) -> Projects:
 
 
 Repository = Annotated[Projects, Depends(repository)]
+
+
+def name_taken() -> HTTPException:
+    return HTTPException(409, detail={
+        "code": "project_name_taken", "message": "That project name is already taken. Try another name.",
+    })
 
 
 @router.get("/me", tags=["identity"])
@@ -34,6 +40,8 @@ def create_project(
 ) -> Project:
     try:
         return projects.create(user, payload, idempotency_key)
+    except ProjectNameTaken:
+        raise name_taken() from None
     except SaveConflict:
         raise HTTPException(409, detail={
             "code": "save_conflict", "message": "This save key already belongs to a different request.",
@@ -64,7 +72,10 @@ class RenameProject(RequestModel):
 @router.patch("/projects/{project_id}", tags=["projects"])
 def rename_project(project_id: Annotated[str, Path(pattern=IdPattern)], payload: RenameProject,
                    user: User, projects: Repository) -> ProjectSummary:
-    updated = projects.update(user.uid, project_id, title=payload.title)
+    try:
+        updated = projects.update(user.uid, project_id, title=payload.title)
+    except ProjectNameTaken:
+        raise name_taken() from None
     if updated is None:
         raise HTTPException(404, detail={"code": "project_not_found", "message": "This project could not be found."})
     return updated
