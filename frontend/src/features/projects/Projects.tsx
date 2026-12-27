@@ -51,7 +51,7 @@ export function Projects() {
       {projects.length > 0 && (
         <ol className="surface projects-list">
           {projects.map((project, index) => (
-            <li key={project.id}>
+            <li key={project.id} className="project-list-item">
               <div className="project-row">
                 <span className="project-number">{index + 1}.</span>
               <Link to={`/projects/${project.id}`}>
@@ -62,7 +62,7 @@ export function Projects() {
                 <ArrowRight size={18} aria-hidden="true" />
               </Link>
                 <details className="project-menu">
-                  <summary className="button button--quiet" aria-label={`Actions for ${project.title}`}><MoreHorizontal size={20} aria-hidden="true" /></summary>
+                  <summary id={`project-actions-${project.id}`} className="button button--quiet" aria-label={`Actions for ${project.title}`}><MoreHorizontal size={20} aria-hidden="true" /></summary>
                   <div className="surface project-menu-actions">
                     {(['rename', 'delete'] as const).map((kind) => <Button key={kind} variant="quiet" disabled={mutation.isPending}
                       onClick={(event) => {
@@ -75,7 +75,15 @@ export function Projects() {
                   </div>
                 </details>
               </div>
-              {action?.id === project.id && <form className="project-edit" onSubmit={(event) => {
+              {action?.id === project.id && <form className={action.kind === 'delete' ? 'surface project-delete-popover' : 'project-edit'}
+                role={action.kind === 'delete' ? 'dialog' : undefined}
+                aria-label={action.kind === 'delete' ? `Delete ${project.title}` : undefined}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape' && !mutation.isPending) {
+                    setAction(null);
+                    document.getElementById(`project-actions-${project.id}`)?.focus();
+                  }
+                }} onSubmit={(event) => {
                 event.preventDefault();
                 if (action.kind === 'delete' || title.trim()) mutation.mutate(action);
               }}>
@@ -84,7 +92,10 @@ export function Projects() {
                 </label> : <p>Delete “{project.title}” from saved projects?</p>}
                 <div className="spec-actions">
                   <Button type="submit" variant="primary" disabled={mutation.isPending}>{action.kind === 'rename' ? 'Save name' : 'Confirm delete'}</Button>
-                  <Button variant="quiet" disabled={mutation.isPending} onClick={() => setAction(null)}>Cancel</Button>
+                  <Button variant="quiet" autoFocus={action.kind === 'delete'} disabled={mutation.isPending} onClick={() => {
+                    setAction(null);
+                    document.getElementById(`project-actions-${project.id}`)?.focus();
+                  }}>Cancel</Button>
                 </div>
                 {mutation.isError && <p className="field-error" role="alert">{mutation.error.message}</p>}
               </form>}
