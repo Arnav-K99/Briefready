@@ -84,7 +84,7 @@ for (const width of [375, 1440]) {
     await expect(page.getByRole('link', { name: 'Project Brief', exact: true })).toBeVisible();
 
     await nav.getByRole('link', { name: 'Client responses' }).click();
-    await expect(page.getByText('Who is the intended audience for this project?', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /\d+\. Who is the intended audience for this project\?/ })).toBeVisible();
     await expect(answer).toHaveCount(0);
 
     await nav.getByRole('link', { name: 'Client questions' }).click();
