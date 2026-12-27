@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { User } from 'firebase/auth';
+import type { WorkspaceUser as User } from '../../api/workspace';
 import { Copy, Printer } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { Brief } from '../../api/briefs';
@@ -7,22 +7,14 @@ import type { Project } from '../../api/projects';
 import { srsApi } from '../../api/srs';
 import type { SrsDocument } from '../../api/srs';
 import { Button } from '../../components/Button';
-import { firebaseAuth } from '../auth/firebase';
+import { isCurrentWorkspace } from '../auth/firebase';
 import { useCopy } from '../specification/copy';
-
-function sourceLabel(id: string, project: Project) {
-  if (id === 'request') return 'Original client request';
-  if (id.startsWith('document-')) return project.documents[Number(id.slice(9)) - 1]?.name ?? 'Supporting document';
-  if (id.startsWith('update-')) return 'Client update';
-  if (id.startsWith('clarification-')) return 'Client clarification';
-  return 'Client response';
-}
 
 function emptySection(id: string) {
   return id === 'unresolved' ? 'No open decisions in this analysis.' : 'No confirmed information.';
 }
 
-function plainText(document: SrsDocument, project: Project) {
+function plainText(document: SrsDocument) {
   return [
     'Software Requirements Specification',
     `${document.title} · Approved Project Brief version ${document.brief_version}`,
@@ -30,7 +22,6 @@ function plainText(document: SrsDocument, project: Project) {
       `${index + 1}. ${section.title}`,
       ...(section.entries.length ? section.entries.map((entry) => [
         `${entry.id} · ${entry.title}`, entry.text,
-        entry.evidence ? `“${entry.evidence.quote}” · ${sourceLabel(entry.evidence.source_id, project)}` : '',
       ].filter(Boolean).join('\n')) : [emptySection(section.id)]),
     ]),
   ].join('\n\n');
@@ -47,7 +38,7 @@ export default function SrsWorkspace({ project, user, brief, refresh }: {
     mutationFn: () => srsApi.generate(user, project.id),
     onSuccess: async (saved) => {
       await cache.cancelQueries({ queryKey: key, exact: true });
-      if (firebaseAuth?.currentUser?.uid !== user.uid) return;
+      if (!isCurrentWorkspace(user.uid)) return;
       if (matching(saved)) cache.setQueryData(key, saved);
       else refresh();
     },
@@ -74,17 +65,18 @@ export default function SrsWorkspace({ project, user, brief, refresh }: {
       </div>
     </section>;
   }
-  return <SrsViewer current={document.data} project={project} />;
+  return <SrsViewer current={document.data} showDependencies />;
 }
 
-export function SrsViewer({ current, project }: { current: SrsDocument; project: Project }) {
+export function SrsViewer({ current, showDependencies = false }: { current: SrsDocument; showDependencies?: boolean }) {
   const { copy, message } = useCopy();
   return <section className="brief-layout srs-layout">
     <article className="surface brief-document srs-document" aria-labelledby="srs-title">
       <header className="brief-doc-header">
         <span className="brief-brand" translate="no">briefready.</span>
         <div role="group" aria-label="SRS document actions" className="spec-actions brief-screen-only">
-          <Button onClick={() => copy(plainText(current, project), 'SRS')}><Copy size={16} aria-hidden="true" />Copy SRS</Button>
+          {showDependencies && <Link className="button button--secondary" to="?view=dependencies">Dependency Graph</Link>}
+          <Button onClick={() => copy(plainText(current), 'SRS')}><Copy size={16} aria-hidden="true" />Copy SRS</Button>
           <Button onClick={() => window.print()}><Printer size={16} aria-hidden="true" />Print / Save as PDF</Button>
         </div>
       </header>
@@ -99,10 +91,7 @@ export function SrsViewer({ current, project }: { current: SrsDocument; project:
           {section.entries.length ? section.entries.map((entry) => <div className="srs-entry" key={entry.id}>
             <h4>{entry.title}</h4>
             {entry.text && <p>{entry.text}</p>}
-            {entry.evidence && <figure className="requirement-quote">
-              <blockquote>{entry.evidence.quote}</blockquote>
-              <figcaption>{sourceLabel(entry.evidence.source_id, project)}</figcaption>
-            </figure>}
+
           </div>) : <p>{emptySection(section.id)}</p>}
         </section>)}
       </div>

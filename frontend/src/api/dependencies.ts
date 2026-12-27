@@ -1,4 +1,4 @@
-import type { User } from 'firebase/auth';
+import type { WorkspaceUser as User } from './workspace';
 import { api } from './projects';
 
 export interface GraphEvidence {

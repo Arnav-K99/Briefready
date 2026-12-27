@@ -2,7 +2,7 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
-from app.ai.models import Analysis, Quote, Requirement
+from app.ai.models import Analysis, Requirement
 from app.ai.validation import stable_id
 
 
@@ -11,7 +11,6 @@ class Entry(BaseModel):
     title: str
     text: str | None = None
     reference_ids: list[str]
-    evidence: Quote | None = None
 
 
 class Section(BaseModel):
@@ -29,13 +28,26 @@ class SRS(BaseModel):
     sections: list[Section]
 
 
+def requirement_text(item: Requirement) -> str:
+    detail = item.description.strip().rstrip(".")
+    lines = {
+        "functional": ("Required behavior", "Verify the behavior in an end-to-end test covering the main user flow."),
+        "page": ("Required page behavior", "Verify the page and its actions in the relevant user flow."),
+        "non_functional": ("Quality requirement", "Measure the stated target under the agreed operating conditions."),
+        "interface": ("Interface requirement", "Verify data exchange and error handling at the integration boundary."),
+        "acceptance": ("Acceptance condition", "Record the verification result before accepting the deliverable."),
+    }
+    label, check = lines.get(item.kind, ("Specification", "Review this item against the approved project scope."))
+    priority = f"Priority: {item.criticality.capitalize()}."
+    return f"{label}: {detail}.\n{priority}\nVerification: {check}"
+
+
 def format_requirement(requirement: Requirement, prefix: str | None = None) -> Entry:
     return Entry(
         id=stable_id(prefix, requirement.id) if prefix else requirement.id,
         title=requirement.title,
-        text=requirement.description,
+        text=requirement_text(requirement),
         reference_ids=[requirement.id],
-        evidence=requirement.evidence,
     )
 
 
@@ -57,29 +69,33 @@ def build_srs(analysis: Analysis, *, project_id: str, title: str, version: int,
             result.append(format_requirement(item, prefix))
             result.extend(
                 Entry(id=stable_id(prefix, item.id, feature.title.casefold()), title=feature.title,
-                      reference_ids=[item.id], evidence=feature.evidence)
+                      text=f"Required capability: {feature.title}.\n"
+                           f"Available as part of {item.title}.\n"
+                           "Verify this capability in the parent feature's end-to-end test.",
+                      reference_ids=[item.id])
                 for feature in item.sub_features
             )
         return result
 
     unresolved = [
         Entry(
-            id=item.id, title=item.title, text="To be confirmed.",
-            reference_ids=[item.id], evidence=item.evidence,
+            id=item.id, title=item.title, text="Status: Unresolved.\nConfirm the expected behavior before implementation.\nRecord the decision and update the acceptance criteria.",
+            reference_ids=[item.id],
         )
         for item in analysis.requirements if item.status == "unclear"
     ]
     unresolved.extend(
         Entry(
-            id=gap.id, title=gap.decision, text=gap.question,
-            reference_ids=gap.related_requirement_ids, evidence=gap.evidence,
+            id=gap.id, title=gap.decision, text=(f"Decision needed: {gap.question}\n{gap.reason}\n"
+                  "Record the agreed answer before treating this item as confirmed."),
+            reference_ids=gap.related_requirement_ids,
         )
         for gap in analysis.gaps
     )
     sections = [
         Section(id="introduction", title="Introduction", entries=entries("goal")),
         Section(id="system-description", title="Overall System Description",
-                entries=entries("audience", "responsibility", "deliverable", "other")),
+                entries=entries("audience", "scope", "responsibility", "deliverable", "other")),
         Section(id="functional", title="Functional Requirements", entries=technical_entries({"functional", "page"}, "FR")),
         Section(id="non-functional", title="Non-functional Requirements",
                 entries=technical_entries({"non_functional"}, "NFR")),

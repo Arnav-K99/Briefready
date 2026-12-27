@@ -20,10 +20,12 @@ def test_srs_is_traceable_stable_and_excludes_unconfirmed_scope():
     by_id = {section.id: section.entries for section in document.sections}
     assert len(document.sections) == 9
     assert all(item.id.startswith("FR-") and item.reference_ids == ["RQ-P"] for item in by_id["functional"])
-    assert by_id["functional"][1].evidence.quote == "Search by vendor name."
+    assert "Search by vendor name." not in document.model_dump_json()
+    assert len(by_id["functional"][1].text.splitlines()) == 3
     assert by_id["non-functional"][0].id.startswith("NFR-")
-    assert by_id["non-functional"][0].evidence.quote == "Load in under two seconds."
+    assert len(by_id["non-functional"][0].text.splitlines()) == 3
+    assert "evidence" not in document.model_dump_json()
     assert by_id["assumptions"] == by_id["interfaces"] == by_id["acceptance"] == []
-    assert by_id["unresolved"][0].text == "To be confirmed."
+    assert by_id["unresolved"][0].text.startswith("Status: Unresolved.")
     reordered = analysis.model_copy(update={"requirements": list(reversed(analysis.requirements))})
     assert build_srs(reordered, **arguments) == document

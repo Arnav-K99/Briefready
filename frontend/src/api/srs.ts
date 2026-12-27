@@ -1,13 +1,11 @@
-import type { User } from 'firebase/auth';
+import type { WorkspaceUser as User } from './workspace';
 import { api } from './projects';
-import type { Evidence } from './specification';
 
 export type SrsEntry = {
   id: string;
   title: string;
   text: string | null;
   reference_ids: string[];
-  evidence: Evidence | null;
 };
 
 export type SrsDocument = {
