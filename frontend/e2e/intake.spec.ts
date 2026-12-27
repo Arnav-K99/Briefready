@@ -71,7 +71,7 @@ test('labels samples and protects a draft from replacement or clearing', async (
   page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Clear draft' }).click();
   await expect(request).toHaveValue('');
-  await expect(page.getByText('Local workspace', { exact: true })).toBeVisible();
+  await expect(page.getByText('Local workspace', { exact: true })).toHaveCount(0);
 });
 
 test('handles a direct review link and unknown paths', async ({ page }) => {

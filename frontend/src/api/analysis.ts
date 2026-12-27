@@ -1,4 +1,4 @@
-import type { User } from 'firebase/auth';
+import type { WorkspaceUser as User } from './workspace';
 import { api } from './projects';
 
 type Stage = 'extractor' | 'skeptic' | 'gap_finder' | 'recommendation';
@@ -69,8 +69,9 @@ export const analysisApi = {
 };
 
 const groqFallback = import.meta.env.VITE_GROQ_FALLBACK;
+export const scriptedPreview = import.meta.env.DEV && import.meta.env.VITE_SCRIPTED_ANALYSIS === 'true';
 export const groqZdr = import.meta.env.VITE_ANALYSIS_PROVIDER === 'groq-zdr';
 export const zdrNotice = 'AI provider zero data retention: Groq does not retain prompts or outputs under its ZDR setting. BriefReady stores your project and analysis in Firestore so you can reopen them.';
-export const analysisProviderName = groqZdr ? 'Groq' : import.meta.env.VITE_ANALYSIS_PROVIDER === 'groq'
+export const analysisProviderName = scriptedPreview ? 'the local test model' : groqZdr ? 'Groq' : import.meta.env.VITE_ANALYSIS_PROVIDER === 'groq'
   ? groqFallback === 'none' ? 'Groq' : `Groq or its ${groqFallback === 'nvidia' ? 'NVIDIA' : 'Gemini'} fallback`
   : 'NVIDIA';

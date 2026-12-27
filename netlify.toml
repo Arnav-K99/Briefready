@@ -5,6 +5,8 @@
 
 [build.environment]
   NODE_VERSION = "22"
+  VITE_ROUND_3_FEATURES = "true"
+  VITE_CLIENT_LINKS_ENABLED = "true"
 
 [[redirects]]
   from = "/*"

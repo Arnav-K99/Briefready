@@ -1,6 +1,8 @@
-import { analysisProviderName, groqZdr, zdrNotice } from '../../api/analysis';
+import { ShareClientLink } from '../client/ClientLink';
+import { clientLinksEnabled, sharedWorkspace } from '../../api/workspace';
+import { analysisProviderName, groqZdr, scriptedPreview, zdrNotice } from '../../api/analysis';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { User } from 'firebase/auth';
+import type { WorkspaceUser as User } from '../../api/workspace';
 import { CircleAlert, LoaderCircle } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { lazy, Suspense, useEffect, useRef } from 'react';
@@ -10,7 +12,7 @@ import type { AnalysisAction } from '../../api/analysis';
 import type { Project } from '../../api/projects';
 import { Button } from '../../components/Button';
 import { showRound3Features } from '../../app/roundFeatures';
-import { firebaseAuth } from '../auth/firebase';
+import { isCurrentWorkspace } from '../auth/firebase';
 import { SourcePreview } from '../intake/SourcePreview';
 import { ConflictForm } from './ConflictCard';
 import { briefKey, useBrief } from '../brief/useBrief';
@@ -37,7 +39,7 @@ export function ProjectAnalysis({ project, user }: { project: Project; user: Use
   const latest = useQuery({
     queryKey: key,
     queryFn: ({ signal }) => analysisApi.latest(user, project.id, signal),
-    refetchInterval: (query) => running(query.state.data) ? 1400 : false,
+    refetchInterval: (query) => running(query.state.data) ? 1400 : (sharedWorkspace || clientLinksEnabled) ? 5000 : false,
   });
   const runId = latest.data?.id;
   const runStatus = latest.data?.status;
@@ -55,7 +57,7 @@ export function ProjectAnalysis({ project, user }: { project: Project; user: Use
     },
     onSuccess: async (run) => {
       await queryClient.cancelQueries({ queryKey: key, exact: true });
-      if (firebaseAuth?.currentUser?.uid === user.uid) queryClient.setQueryData(key, run);
+      if (isCurrentWorkspace(user.uid)) queryClient.setQueryData(key, run);
     },
   });
 
@@ -128,6 +130,7 @@ export function ProjectAnalysis({ project, user }: { project: Project; user: Use
               : 'Recheck to apply the answers already saved for this project.'}</p>
           </div>
         </div>
+        {clientLinksEnabled && <ShareClientLink user={user} projectId={project.id} />}
         <ConflictForm key={run.id} run={run} project={project} busy={submit.isPending}
           error={submit.isError ? submit.error.message : null}
           onSubmit={(clarifications) => submit.mutate({ kind: 'clarify', runId: run.id, clarifications })} />
@@ -155,7 +158,12 @@ export function ProjectAnalysis({ project, user }: { project: Project; user: Use
       <SourcePreview request={project.request} documents={project.documents} />
       <form className="surface analysis-start" onSubmit={start}>
         <h2>{run ? 'Retry analysis' : 'Analyse this request'}</h2>
-        {run?.message && <p className="field-error" role="alert">{run.message}</p>}
+        {run?.message && <p className="field-error" role="alert">{
+          scriptedPreview && run.status === 'invalid_agent_output'
+            ? 'The local test model could not analyse this brief. Try the vendor-directory test brief below. Your project is saved.'
+            : run.message
+        }</p>}
+        {scriptedPreview && <p>Scripted analysis preview. For a full test, use “Build a vendor directory. Deliver an accessible vendor listing. Include a contact page.”</p>}
         {run?.parent_run_id && <p>Retrying uses the same saved client responses and updates.</p>}
         <label className="analysis-consent">
           <input type="checkbox" name="allowExternalProcessing" required />

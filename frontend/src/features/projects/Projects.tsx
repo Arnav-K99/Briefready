@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRight, FolderOpen, MoreHorizontal, Plus } from 'lucide-react';
+import { ArrowRight, FolderOpen, MoreHorizontal, Plus } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { projectApi } from '../../api/projects';
@@ -122,9 +122,6 @@ export function SavedProject() {
           <ProjectAnalysis key={`${user.uid}:${project.data.id}`} project={project.data} user={user} />
         </Suspense>
       )}
-      <div className="review-footer">
-        <Link to="/projects" className="button button--secondary"><ArrowLeft size={17} aria-hidden="true" />Saved projects</Link>
-      </div>
     </>
   );
 }

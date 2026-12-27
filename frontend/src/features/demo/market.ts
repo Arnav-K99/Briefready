@@ -71,8 +71,8 @@ export const graph: DependencyGraph = {
   ],
 };
 
-const entry = (id: string, title: string, text: string, reference_ids: string[] = [], evidence: SrsEntry['evidence'] = null): SrsEntry =>
-  ({ id, title, text, reference_ids, evidence });
+const entry = (id: string, title: string, text: string, reference_ids: string[] = []): SrsEntry =>
+  ({ id, title, text, reference_ids });
 
 export const srs: SrsDocument = {
   ...base,
@@ -81,13 +81,13 @@ export const srs: SrsDocument = {
     { id: 'scope', title: 'Scope', entries: [entry('SC-01', 'Public website', 'Deliver a mobile-friendly directory and vendor profiles. Keep personal phone numbers private.')] },
     { id: 'users', title: 'Users and Roles', entries: [entry('U-01', 'Market visitors', 'Visitors browse the catalogue. The market team supplies listings and approves public contact details.')] },
     { id: 'functional', title: 'Functional Requirements', entries: requirements.slice(0, 2).map((item, index) =>
-      entry(`FR-0${index + 1}`, item.title, item.detail, [item.id], item.evidence)) },
+      entry(`FR-0${index + 1}`, item.title, item.detail, [item.id])) },
     { id: 'nonfunctional', title: 'Non-Functional Requirements', entries: [
-      entry('NFR-01', requirements[2].title, requirements[2].detail, ['RQ-03'], requirements[2].evidence),
-      entry('NFR-02', 'Public contact privacy', contactDecision, ['RQ-02'], responseQuote(contactDecision)),
+      entry('NFR-01', requirements[2].title, requirements[2].detail, ['RQ-03']),
+      entry('NFR-02', 'Public contact privacy', contactDecision, ['RQ-02']),
     ] },
     { id: 'data', title: 'Data and Interfaces', entries: [entry('D-01', 'Vendor listing fields', 'Store the vendor name, product names and approved business email.')] },
-    { id: 'dependencies', title: 'Dependencies', entries: [entry('DEP-01', 'Directory before profiles', dependency, ['RQ-01', 'RQ-02'], responseQuote(dependency))] },
+    { id: 'dependencies', title: 'Dependencies', entries: [entry('DEP-01', 'Directory before profiles', dependency, ['RQ-01', 'RQ-02'])] },
     { id: 'acceptance', title: 'Acceptance Criteria', entries: [entry('AC-01', 'Browse a listing on mobile', 'Open the directory on a phone, select a vendor, and confirm that the profile lists products and links to its approved business email.', ['RQ-01', 'RQ-02', 'RQ-03'])] },
     { id: 'unresolved', title: 'Unresolved Decisions', entries: [entry('UD-01', 'Launch and availability', questions[2].answer)] },
   ],

@@ -1,8 +1,9 @@
+import { localWorkspaceUser, sharedWorkspace } from '../../api/workspace';
 import { createContext, useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { onAuthStateChanged, signInAnonymously } from 'firebase/auth';
-import type { User } from 'firebase/auth';
+import type { WorkspaceUser as User } from '../../api/workspace';
 import { useDraft } from '../intake/draft';
 import { firebaseAuth } from './firebase';
 
@@ -11,7 +12,7 @@ let openingWorkspace: ReturnType<typeof signInAnonymously> | undefined;
 const AuthContext = createContext<{ user: User | null; ready: boolean }>({ user: null, ready: false });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [auth, setAuth] = useState({ user: null as User | null, ready: !firebaseAuth });
+  const [auth, setAuth] = useState({ user: (sharedWorkspace ? localWorkspaceUser : null) as User | null, ready: !firebaseAuth });
   const queryClient = useQueryClient();
 
   useEffect(() => {

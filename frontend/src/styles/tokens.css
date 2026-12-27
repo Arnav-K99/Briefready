@@ -45,3 +45,46 @@
   --surface-shadow: 0 12px 32px rgb(45 50 40 / 6%);
   --transition-short: 150ms;
 }
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --canvas: #202720;
+  --sidebar-bg: #252e27;
+  --surface: #2c372f;
+  --field-surface: #354238;
+  --text-main: #e9e5d9;
+  --text-muted: #b4b8aa;
+  --text-secondary: #b4b8aa;
+  --sidebar-text: #e9e5d9;
+  --divider: #414b40;
+  --field-border: #899b79;
+  --action: #a3b995;
+  --action-hover: #899b79;
+  --action-text: #202720;
+  --action-soft: #354238;
+  --accent: #cf8276;
+  --accent-soft: #432e2c;
+  --focus-ring: #a3b995;
+  --forest: #a3b995;
+  --forest-deep: #354238;
+  --sage: #354238;
+  --moss: #899b79;
+  --ivory: #202720;
+  --linen: #354238;
+  --cream: #2c372f;
+  --porcelain: #a3b995;
+  --ink: #e9e5d9;
+  --stone: #b4b8aa;
+  --olive-ink: #b4b8aa;
+  --sand: #414b40;
+  --taupe: #899b79;
+  --burgundy: #cf8276;
+  --rose: #432e2c;
+  --mist: #354238;
+  --pale-sage: #a3b995;
+  --surface-shadow: none;
+}
+
+[data-theme='dark'] .wordmark,
+[data-theme='dark'] a.nav-item:hover { color: var(--text-main); }
+[data-theme='dark'] :is(.label, .spec-status-filter, .requirement-card)[data-status='unclear'] { color: #d5ad70; }

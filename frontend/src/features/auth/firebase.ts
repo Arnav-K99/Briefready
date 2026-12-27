@@ -1,3 +1,4 @@
+import { localWorkspaceUser, sharedWorkspace } from '../../api/workspace';
 import { initializeApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth } from 'firebase/auth';
 
@@ -22,4 +23,8 @@ function initializeAuth() {
   return auth;
 }
 
-export const firebaseAuth = initializeAuth();
+export const firebaseAuth = sharedWorkspace ? null : initializeAuth();
+
+export function isCurrentWorkspace(uid: string) {
+  return sharedWorkspace ? uid === localWorkspaceUser.uid : firebaseAuth?.currentUser?.uid === uid;
+}

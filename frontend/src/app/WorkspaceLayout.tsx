@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { sharedWorkspace } from '../api/workspace';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, NavLink, Outlet, useLocation, useMatches, useNavigationType } from 'react-router-dom';
 import { ClipboardList, FileText, FolderOpen, GitFork, MessagesSquare, Plus, Reply } from 'lucide-react';
@@ -17,6 +18,11 @@ const projectStages = [
 ];
 
 export function WorkspaceLayout() {
+  const [dark, setDark] = useState(() => localStorage.getItem('briefready.theme') === 'dark');
+  useEffect(() => {
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    localStorage.setItem('briefready.theme', dark ? 'dark' : 'light');
+  }, [dark]);
   const { pathname, search, hash } = useLocation();
   const navigationType = useNavigationType();
   const savedProjectId = /^\/projects\/([a-f0-9]{32})$/.exec(pathname)?.[1];
@@ -102,14 +108,15 @@ export function WorkspaceLayout() {
           </>)}
         </nav>
         <div className="sidebar-footer">
-          <p className="sidebar-note">{inDemo ? 'This walkthrough uses prepared sample results.' : 'Saved projects are available in this browser.'}</p>
+          <button type="button" className="nav-item" aria-pressed={dark} onClick={() => setDark(!dark)}>Dark mode</button>
+          <p className="sidebar-note">{inDemo ? 'This walkthrough uses prepared sample results.' : sharedWorkspace ? 'Projects are shared in this workspace.' : 'Saved projects are available in this browser.'}</p>
         </div>
       </aside>
       <div className="min-w-0">
         {!savedProjectId && <header className="topbar">
           <span className="topbar-title">{pageTitle}</span>
           <div className="account-controls">
-            <span className="mode">{inDemo || sample ? 'Demo Data' : 'Local workspace'}</span>
+            {(inDemo || sample) && <span className="mode">Demo Data</span>}
           </div>
         </header>}
         <main id="main-content" className="page" ref={mainRef} tabIndex={-1}

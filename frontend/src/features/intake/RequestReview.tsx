@@ -6,7 +6,7 @@ import type { FormEvent } from 'react';
 import { projectApi } from '../../api/projects';
 import { Button } from '../../components/Button';
 import { useAuth } from '../auth/AuthProvider';
-import { firebaseAuth } from '../auth/firebase';
+import { isCurrentWorkspace } from '../auth/firebase';
 import { useDraft } from './draft';
 import { SourcePreview } from './SourcePreview';
 
@@ -47,7 +47,7 @@ export function RequestReview() {
     setSlowSave(false);
     save.mutate(lastSave.current, {
       onSuccess: (project) => {
-        if (firebaseAuth?.currentUser?.uid !== user.uid) return;
+        if (!isCurrentWorkspace(user.uid)) return;
         queryClient.setQueryData(['projects', user.uid, project.id], project);
         void queryClient.invalidateQueries({ queryKey: ['projects', user.uid, 'list'] });
         clear();

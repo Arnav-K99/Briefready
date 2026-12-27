@@ -1,3 +1,4 @@
+import { ClientLink } from '../features/client/ClientLink';
 import { createBrowserRouter, Link, Navigate, Outlet, useRouteError } from 'react-router-dom';
 import { Button } from '../components/Button';
 import { useDraft } from '../features/intake/draft';
@@ -38,6 +39,7 @@ function ProjectSession() {
 }
 
 export const router = createBrowserRouter([
+  { path: '/client', element: <ClientLink /> },
   {
     element: <WorkspaceLayout />,
     errorElement: <WorkspaceError />,

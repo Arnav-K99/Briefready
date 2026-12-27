@@ -3,17 +3,12 @@ import { useId, useState } from 'react';
 import type { Recommendation, Review } from '../../api/specification';
 import { Button } from '../../components/Button';
 
-export function RecommendationCard({ item, review, busy, onReview, onUseAsResponse, onCopy }: {
-  item: Recommendation; review?: Review; busy: boolean; onReview: (review: Review) => void;
-  onUseAsResponse?: (answer: string) => void; onCopy: () => void;
-}) {
-  const id = useId();
-  const [editing, setEditing] = useState(false);
-  const [note, setNote] = useState(review?.modification ?? '');
-  return (
-    <section className="spec-recommendation" aria-labelledby={id}>
+export type RecommendationContent = Pick<Recommendation, 'title' | 'explanation' | 'reason' | 'benefit' | 'trade_offs'>;
+
+export function RecommendationDetails({ item, headingId }: { item: RecommendationContent; headingId?: string }) {
+  return <>
       <strong className="spec-recommendation-label">Suggestion:</strong>
-      <h5 id={id}>{item.title}</h5>
+      <h5 id={headingId}>{item.title}</h5>
       <p>{item.explanation}</p>
       <details className="spec-recommendation-details">
         <summary className="button button--quiet spec-recommendation-info" aria-label="Recommendation details">
@@ -25,6 +20,19 @@ export function RecommendationCard({ item, review, busy, onReview, onUseAsRespon
           <dt>Trade-offs</dt><dd>{item.trade_offs}</dd>
         </dl>
       </details>
+  </>;
+}
+
+export function RecommendationCard({ item, review, busy, onReview, onUseAsResponse, onCopy }: {
+  item: Recommendation; review?: Review; busy: boolean; onReview: (review: Review) => void;
+  onUseAsResponse?: (answer: string) => void; onCopy: () => void;
+}) {
+  const id = useId();
+  const [editing, setEditing] = useState(false);
+  const [note, setNote] = useState(review?.modification ?? '');
+  return (
+    <section className="spec-recommendation" aria-labelledby={id}>
+      <RecommendationDetails item={item} headingId={id} />
       {review?.modification && <p><strong>Proposed modification</strong> {review.modification}</p>}
       {editing ? (
         <form className="spec-modification" onSubmit={(event) => {

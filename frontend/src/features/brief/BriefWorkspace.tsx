@@ -1,6 +1,6 @@
 import { analysisProviderName, groqZdr, zdrNotice } from '../../api/analysis';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { User } from 'firebase/auth';
+import type { WorkspaceUser as User } from '../../api/workspace';
 import { Copy, PencilLine, Printer } from 'lucide-react';
 import { lazy, Suspense, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -10,7 +10,7 @@ import type { BriefAction } from '../../api/briefs';
 import type { Project } from '../../api/projects';
 import { Button } from '../../components/Button';
 import { showRound3Features } from '../../app/roundFeatures';
-import { firebaseAuth } from '../auth/firebase';
+import { isCurrentWorkspace } from '../auth/firebase';
 import { DocumentContent, documentText } from './BriefDocument';
 import { BriefHistory } from './BriefHistory';
 import { briefKey, useBrief } from './useBrief';
@@ -33,7 +33,7 @@ export default function BriefWorkspace({ project, user, run }: { project: Projec
     mutationFn: (action: BriefAction) => briefApi.change(user, project.id, action),
     onSuccess: async (saved, action) => {
       await queryClient.cancelQueries({ queryKey: key, exact: true });
-      if (firebaseAuth?.currentUser?.uid !== user.uid) return;
+      if (!isCurrentWorkspace(user.uid)) return;
       queryClient.setQueryData(key, saved);
       if (action.kind === 'edit') setEditing(false);
       if (action.kind === 'restore') setHistoryOpen(false);
@@ -51,7 +51,7 @@ export default function BriefWorkspace({ project, user, run }: { project: Projec
     onSuccess: async (queued) => {
       const runKey = ['projects', user.uid, project.id, 'analysis'];
       await queryClient.cancelQueries({ queryKey: runKey, exact: true });
-      if (firebaseAuth?.currentUser?.uid !== user.uid) return;
+      if (!isCurrentWorkspace(user.uid)) return;
       queryClient.setQueryData(runKey, queued);
       setRefining(false);
       setUpdate('');
@@ -150,6 +150,10 @@ export default function BriefWorkspace({ project, user, run }: { project: Projec
             </form>
           )}
         </section>
+        {showRound3Features && currentRun && current.status === 'approved' &&
+          <div className="spec-actions">
+            <Link className="button button--primary" to="?view=srs">Generate SRS</Link>
+          </div>}
       </aside>
       {showRound3Features && historyOpen && <BriefHistory brief={current} user={user} onClose={() => setHistoryOpen(false)}
         onRestore={(version) => change.mutate({ kind: 'restore', version: current.version, restore: version })}

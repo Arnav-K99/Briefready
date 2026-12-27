@@ -38,9 +38,20 @@ export function formatRecommendation(item: Recommendation, review?: Review) {
 }
 
 export function checklistFeatures(spec: Specification) {
-  return spec.analysis.requirements.filter(
-    (item) => item.status === 'confirmed' && item.kind === 'functional',
-  );
+  const features = spec.analysis.requirements
+    .filter((item) => item.status === 'confirmed' && (item.kind === 'functional' || item.kind === 'page'))
+    .flatMap((item) => {
+      const explicit = item.sub_features.map((feature) => feature.title);
+      const description = item.description.trim().replace(/^[^:]+:\s*/, '').replace(/\.$/, '');
+      const list = description.split(/,\s*(?:and\s+)?/);
+      const isList = list.length >= 3 && !/[.!?;:]/.test(description)
+        && list.every((part) => part && part.split(/\s+/).length <= 6);
+      const names = explicit.length ? explicit : isList ? list : [item.title];
+      return names.filter((name) => !/\(optional\)/i.test(name)).map((name, index) => ({
+        ...item, id: `${item.id}-feature-${index}`, title: name.charAt(0).toUpperCase() + name.slice(1),
+      }));
+    });
+  return [...new Map(features.map((feature) => [feature.title.toLowerCase(), feature])).values()];
 }
 
 export function formatChecklist(features: Requirement[]) {

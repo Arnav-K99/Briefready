@@ -1,3 +1,4 @@
+import re
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -98,7 +99,20 @@ def generate_document(analysis: Analysis) -> Node:
         *(item.decision for item in analysis.gaps),
     ]))
     checklist_title = "Deliverables Checklist"
-    checklist = [item.title for item in confirmed if item.kind == "functional"]
+    features = {}
+    for item in confirmed:
+        if item.kind not in {"functional", "page"}:
+            continue
+        description = re.sub(r"^[^:]+:\s*", "", item.description.strip()).removesuffix(".")
+        parts = re.split(r",\s*(?:and\s+)?", description)
+        is_list = (len(parts) >= 3 and not re.search(r"[.!?;:]", description)
+                   and all(0 < len(part.split()) <= 6 for part in parts))
+        names = [feature.title for feature in item.sub_features] or (parts if is_list else [item.title])
+        for name in names:
+            if "(optional)" in name.casefold():
+                continue
+            features.setdefault(name.casefold(), name[:1].upper() + name[1:])
+    checklist = list(features.values())
     sections = [
         ("Project Overview", select("goal") or select("other")),
         ("Project Objective", select("goal")),

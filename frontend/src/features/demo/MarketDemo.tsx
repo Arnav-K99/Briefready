@@ -69,7 +69,7 @@ function StageContent({ stage }: { stage: DemoStage }) {
         <Graph graph={graph} project={project} narrow={window.matchMedia('(max-width: 720px)').matches} />
       </Suspense>;
     case 'srs':
-      return <SrsViewer project={project} current={srs} />;
+      return <SrsViewer current={srs} />;
     case 'versions':
       return <section className="surface spec-panel">
         <h2>Project Brief versions</h2>

@@ -1,5 +1,7 @@
+import { ShareClientLink } from '../client/ClientLink';
+import { clientLinksEnabled, sharedWorkspace } from '../../api/workspace';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { User } from 'firebase/auth';
+import type { WorkspaceUser as User } from '../../api/workspace';
 import { useRef } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import type { AnalysisRun } from '../../api/analysis';
@@ -7,7 +9,7 @@ import type { Project } from '../../api/projects';
 import { specificationApi } from '../../api/specification';
 import type { Change, Specification } from '../../api/specification';
 import { Button } from '../../components/Button';
-import { firebaseAuth } from '../auth/firebase';
+import { isCurrentWorkspace } from '../auth/firebase';
 import { SourcePreview } from '../intake/SourcePreview';
 import { ClientQuestions, ClientResponses } from './ClientPanels';
 import { useCopy } from './copy';
@@ -26,11 +28,12 @@ export default function SpecificationWorkspace({ project, user, run, refresh }: 
   const submission = useRef<{ revision: number; key: string }>(null);
   const spec = useQuery({
     queryKey: key, queryFn: ({ signal }) => specificationApi.get(user, project.id, signal),
+    refetchInterval: sharedWorkspace ? 5000 : false,
   });
 
   async function updateCache(next: Specification) {
     await queryClient.cancelQueries({ queryKey: key, exact: true }, { revert: false });
-    if (firebaseAuth?.currentUser?.uid === user.uid) queryClient.setQueryData(key, next);
+    if (isCurrentWorkspace(user.uid)) queryClient.setQueryData(key, next);
   }
 
   const mutation = useMutation({
@@ -44,7 +47,7 @@ export default function SpecificationWorkspace({ project, user, run, refresh }: 
         const fresh = await specificationApi.rerun(user, project.id, next, submission.current.key);
         const runKey = ['projects', user.uid, project.id, 'analysis'];
         await queryClient.cancelQueries({ queryKey: runKey, exact: true });
-        if (firebaseAuth?.currentUser?.uid !== user.uid) return;
+        if (!isCurrentWorkspace(user.uid)) return;
         queryClient.setQueryData(runKey, fresh);
         if (window.location.pathname === pathname && new URLSearchParams(window.location.search).get('view') === 'responses') {
           void navigate(pathname, { replace: true });
@@ -73,7 +76,7 @@ export default function SpecificationWorkspace({ project, user, run, refresh }: 
         <Button onClick={() => { refresh(); void spec.refetch(); }}>Refresh specification</Button>
       </div>}
       <p className="spec-copy-feedback" role="status">{message}</p>
-      {view === 'questions' ? <ClientQuestions entries={data.questions} copy={copy} />
+      {view === 'questions' ? <>{clientLinksEnabled && <ShareClientLink user={user} projectId={project.id} />}<ClientQuestions entries={data.questions} copy={copy} /></>
         : view === 'responses' ? <ClientResponses entries={data.questions} busy={mutation.isPending}
           canRerunWithoutAnswers={data.applied_response_count > 0}
           onSave={(edits) => editResponses(edits, false)} onRerun={(edits) => editResponses(edits, true)} />

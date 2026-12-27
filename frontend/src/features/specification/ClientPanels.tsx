@@ -1,3 +1,4 @@
+import { clientLinksEnabled } from '../../api/workspace';
 import { analysisProviderName, groqZdr, zdrNotice } from '../../api/analysis';
 import { useEffect, useState } from 'react';
 import { Link, useBlocker, useLocation } from 'react-router-dom';
@@ -12,8 +13,8 @@ export function ClientQuestions({ entries, copy }: { entries: QuestionEntry[]; c
   return (
     <>
       <div className="spec-heading">
-        <div><h2>Client questions</h2><p>Copy these questions to share with your client.</p></div>
-        {active.length > 0 && <Button onClick={() => copy(active.map(formatQuestion).join('\n\n'), 'Client questions')}>Copy all questions</Button>}
+        <div><h2>Client questions</h2><p>{clientLinksEnabled ? 'Share a private link to collect answers.' : 'Copy these questions to share with your client.'}</p></div>
+        {!clientLinksEnabled && active.length > 0 && <Button onClick={() => copy(active.map(formatQuestion).join('\n\n'), 'Client questions')}>Copy all questions</Button>}
       </div>
       {active.length === 0 && <p className="surface spec-panel">There are no open questions in this analysis.</p>}
       <div className="client-list">
@@ -27,7 +28,7 @@ export function ClientQuestions({ entries, copy }: { entries: QuestionEntry[]; c
             <h3>{question.question}</h3>
             <p>{question.reason}</p>
             <div className="spec-actions">
-              <Button variant="quiet" onClick={() => copy(question.question, 'Question')}>Copy question</Button>
+              {!clientLinksEnabled && <Button variant="quiet" onClick={() => copy(question.question, 'Question')}>Copy question</Button>}
               <Link className="button button--quiet" to={`?view=responses#${question.id}`}>Record response</Link>
             </div>
           </article>;
@@ -45,8 +46,10 @@ export function ClientResponses({ entries, busy, canRerunWithoutAnswers, onSave,
 }) {
   const [edits, setEdits] = useState<Record<string, string>>({});
   const active = entries.filter((entry) => entry.current);
+  const responseNumbers = new Map(entries.map(({ question }, index) => [question.id, index + 1]));
   const unanswered = active.filter(({ answer }) => !answer?.trim());
-  const hasSavedAnswers = active.some(({ answer }) => Boolean(answer?.trim()));
+  const received = entries.filter(({ answer }) => answer?.trim());
+  const hasSavedAnswers = received.length > 0;
   const changed = unanswered.flatMap(({ question, answer }) => {
     const edited = edits[question.id];
     if (edited === undefined || edited === (answer ?? '')) return [];
@@ -77,7 +80,14 @@ export function ClientResponses({ entries, busy, canRerunWithoutAnswers, onSave,
   const canReanalyze = canRerunWithoutAnswers || hasResponses;
   return (
     <>
-      <div className="spec-heading"><div><h2>Client responses</h2><p>Record what the client said, then re-analyse to check which decisions their answers establish.</p></div></div>
+      <div className="spec-heading"><div><h2>Client responses</h2><p>Review submitted answers or record a response.</p></div></div>
+      {hasSavedAnswers && <section className="client-list" aria-label="Received answers">
+        <h3>Received answers</h3>
+        {received.map(({ question, answer }) => <article className="surface question-card client-received" key={question.id}>
+          <h3>{responseNumbers.get(question.id)}. {question.question}</h3>
+          <p className="client-received-answer"><strong>Answer</strong><br />{answer}</p>
+        </article>)}
+      </section>}
       {unanswered.length === 0 && <p className="surface spec-panel">
         {hasSavedAnswers ? 'All current questions have saved answers.' : 'There are no open questions in this analysis.'}
       </p>}
@@ -85,7 +95,7 @@ export function ClientResponses({ entries, busy, canRerunWithoutAnswers, onSave,
         {unanswered.map(({ question }) => (
           <section className="surface question-card" key={question.id} id={question.id}>
             <div className="question-meta"><Label value={question.priority} dimension="priority" /><span>Awaiting answer</span></div>
-            <h3><label htmlFor={`answer-${question.id}`}>{question.question}</label></h3>
+            <h3><label htmlFor={`answer-${question.id}`}>{responseNumbers.get(question.id)}. {question.question}</label></h3>
             {question.follow_up && <>
               <div className="conflict-evidence">
                 <figure><figcaption>First statement</figcaption><blockquote>{question.follow_up.previous_statement}</blockquote></figure>

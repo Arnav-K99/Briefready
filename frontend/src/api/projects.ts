@@ -1,5 +1,5 @@
 import { FirebaseError } from 'firebase/app';
-import type { User } from 'firebase/auth';
+import type { WorkspaceUser as User } from './workspace';
 import type { SourceDocument } from '../features/intake/draft';
 
 export interface ProjectSummary {
@@ -38,11 +38,11 @@ export function warmProjectService() {
   }).catch(() => {});
 }
 
-export async function api<T>(user: User, path: string, options: RequestInit = {}): Promise<T> {
+export async function api<T>(user: User | null, path: string, options: RequestInit = {}): Promise<T> {
   if (!baseUrl) throw new ApiError(503, 'The saved projects service is not configured.');
   let token: string;
   try {
-    token = await user.getIdToken();
+    token = user ? await user.getIdToken() : '';
   } catch (error) {
     if (error instanceof FirebaseError && [
       'auth/invalid-refresh-token', 'auth/user-token-expired', 'auth/user-disabled', 'auth/user-not-found',
@@ -59,8 +59,8 @@ export async function api<T>(user: User, path: string, options: RequestInit = {}
     response = await fetch(`${baseUrl}/api/v1${path}`, {
       ...options,
       headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...options.headers,
-        Authorization: `Bearer ${token}`,
         ...(options.body ? { 'Content-Type': 'application/json' } : {}),
       },
     });
@@ -76,7 +76,7 @@ export async function api<T>(user: User, path: string, options: RequestInit = {}
     const message = body?.detail?.message;
     throw new ApiError(response.status, typeof message === 'string' ? message : 'Saved projects are temporarily unavailable.');
   }
-  return response.json() as Promise<T>;
+  return response.status === 204 ? undefined as T : response.json() as Promise<T>;
 }
 
 export const projectApi = {
