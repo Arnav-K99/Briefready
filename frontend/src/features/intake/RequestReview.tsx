@@ -3,7 +3,7 @@ import { ArrowLeft, Save } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { projectApi } from '../../api/projects';
+import { projectApi, publicProjects } from '../../api/projects';
 import { Button } from '../../components/Button';
 import { useAuth } from '../auth/AuthProvider';
 import { isCurrentWorkspace } from '../auth/firebase';
@@ -83,6 +83,7 @@ export function RequestReview() {
             <Save size={16} aria-hidden="true" />{save.isPending ? 'Saving project…' : 'Save project'}
           </Button>
           {save.isPending && slowSave && <p role="status">Still connecting to the project service. Keep this tab open while your project saves.</p>}
+          {publicProjects && <p className="text-muted">Saving shares this request and its supporting documents in the public workspace.</p>}
           {save.isError && <p className="field-error" role="alert">{save.error.message}</p>}
         </form>
       )}

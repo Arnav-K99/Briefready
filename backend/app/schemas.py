@@ -39,6 +39,7 @@ class SourceDocument(RequestModel):
 
 
 class ProjectCreate(RequestModel):
+    shared: bool = False
     title: Annotated[str, Field(min_length=1, max_length=120)]
     request: Annotated[str, Field(min_length=1, max_length=20000)]
     documents: Annotated[list[SourceDocument], Field(max_length=3)] = Field(default_factory=list)
@@ -60,6 +61,8 @@ class Identity(BaseModel):
 
 
 class ProjectSummary(BaseModel):
+    shared: bool = False
+    editable: bool = True
     id: str
     title: str
     created_at: datetime

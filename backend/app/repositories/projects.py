@@ -3,7 +3,7 @@ from itertools import islice
 from uuid import uuid4
 
 from google.cloud import firestore
-from google.cloud.firestore_v1.base_query import FieldFilter
+from google.cloud.firestore_v1.base_query import FieldFilter, Or
 
 from app.schemas import Identity, Project, ProjectCreate, ProjectPage, ProjectSummary
 
@@ -48,6 +48,7 @@ class Projects:
         if replay and saved_payload is not None:
             stored = ref.get(timeout=10).to_dict() or {}
             saved_payload["title"] = stored.get("original_title", saved_payload["title"])
+            saved_payload["shared"] = stored.get("original_shared", saved_payload["shared"])
         if saved_payload != data:
             raise SaveConflict
         return saved
@@ -68,6 +69,31 @@ class Projects:
         if data is None or data["owner_uid"] != uid or data.get("deleted_at"):
             return None
         return Project(id=snapshot.id, **data)
+
+    def get_visible(self, uid: str, project_id: str, shared: bool) -> Project | None:
+        if not shared:
+            return self.get(uid, project_id)
+        snapshot = self.collection.document(project_id).get(timeout=10)
+        data = snapshot.to_dict()
+        if not data or data.get("deleted_at"):
+            return None
+        owner = data["owner_uid"] == uid
+        if not owner and not data.get("shared"):
+            return None
+        return Project(id=snapshot.id, editable=owner, **data)
+
+    def publish(self, uid: str, project_id: str) -> ProjectSummary | None:
+        ref = self.collection.document(project_id)
+
+        @firestore.transactional
+        def apply(transaction):
+            data = ref.get(transaction=transaction).to_dict()
+            if not data or data["owner_uid"] != uid or data.get("deleted_at"):
+                return None
+            transaction.update(ref, {"shared": True, "original_shared": data.get("original_shared", data.get("shared", False))})
+            return ProjectSummary(id=ref.id, title=data["title"], created_at=data["created_at"], shared=True)
+
+        return apply(self.db.transaction())
 
     def update(self, uid: str, project_id: str, *, title: str | None = None) -> ProjectSummary | None:
         ref = self.collection.document(project_id)
@@ -92,15 +118,17 @@ class Projects:
 
         return apply(self.db.transaction())
 
-    def list(self, uid: str, limit: int, after: str | None) -> ProjectPage:
+    def list(self, uid: str, limit: int, after: str | None, shared: bool = False) -> ProjectPage:
+        owner = FieldFilter("owner_uid", "==", uid)
+        visibility = Or([owner, FieldFilter("shared", "==", True)]) if shared else owner
         query = (
-            self.collection.where(filter=FieldFilter("owner_uid", "==", uid))
+            self.collection.where(filter=visibility)
             .order_by("__name__")
-            .select(["title", "created_at", "deleted_at"])
+            .select(["title", "created_at", "deleted_at", "shared", "owner_uid"])
         )
         if after:
             query = query.start_after({"__name__": self.collection.document(after)})
         active = (item for item in query.stream(timeout=10) if not item.to_dict().get("deleted_at"))
         snapshots = list(islice(active, limit + 1))
-        items = [ProjectSummary(id=item.id, **item.to_dict()) for item in snapshots[:limit]]
+        items = [ProjectSummary(id=item.id, editable=item.get("owner_uid") == uid, **item.to_dict()) for item in snapshots[:limit]]
         return ProjectPage(items=items, next_cursor=items[-1].id if len(snapshots) > limit else None)

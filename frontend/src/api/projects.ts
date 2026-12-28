@@ -6,6 +6,8 @@ export interface ProjectSummary {
   id: string;
   title: string;
   created_at: string;
+  editable?: boolean;
+  shared?: boolean;
 }
 
 export interface Project extends ProjectSummary {
@@ -79,13 +81,20 @@ export async function api<T>(user: User | null, path: string, options: RequestIn
   return response.status === 204 ? undefined as T : response.json() as Promise<T>;
 }
 
+export const publicProjects = import.meta.env.VITE_PUBLIC_PROJECTS === 'true';
+
 export const projectApi = {
   list(user: User, after: string | null, signal: AbortSignal) {
-    const params = after ? `?after=${encodeURIComponent(after)}` : '';
-    return api<ProjectPage>(user, `/projects${params}`, { signal });
+    const params = new URLSearchParams();
+    if (after) params.set('after', after);
+    if (publicProjects) params.set('shared', 'true');
+    return api<ProjectPage>(user, `/projects?${params}`, { signal });
   },
   get(user: User, id: string, signal: AbortSignal) {
-    return api<Project>(user, `/projects/${encodeURIComponent(id)}`, { signal });
+    return api<Project>(user, `/projects/${encodeURIComponent(id)}${publicProjects ? '?shared=true' : ''}`, { signal });
+  },
+  publish(user: User, id: string) {
+    return api<ProjectSummary>(user, `/projects/${encodeURIComponent(id)}/publish`, { method: 'POST' });
   },
   rename(user: User, id: string, title: string) {
     return api<ProjectSummary>(user, `/projects/${encodeURIComponent(id)}`, {
@@ -98,7 +107,7 @@ export const projectApi = {
   create(user: User, draft: ProjectDraft, idempotencyKey: string) {
     return api<Project>(user, '/projects', {
       method: 'POST',
-      body: JSON.stringify(draft),
+      body: JSON.stringify(publicProjects ? { ...draft, shared: true } : draft),
       headers: { 'Idempotency-Key': idempotencyKey },
       signal: AbortSignal.timeout(75_000),
     });
