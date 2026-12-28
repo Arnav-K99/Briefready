@@ -1,10 +1,11 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, ChevronDown, CircleCheck, CircleHelp, CircleMinus, Copy as CopyIcon, RefreshCw } from 'lucide-react';
-import { useState } from 'react';
+import { ArrowRight, ChevronDown, CircleCheck, CircleHelp, CircleMinus, RefreshCw } from 'lucide-react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { analysisProviderName, groqZdr, zdrNotice } from '../../api/analysis';
 import type { Project } from '../../api/projects';
 import type { Change, Evidence, Priority, Recommendation, Review, Specification, Status } from '../../api/specification';
 import { Button } from '../../components/Button';
+import { CopyButton } from '../../components/CopyButton';
 import type { Copy } from './copy';
 import { checklistFeatures, formatChecklist, formatRecommendation, formatRequirement, formatRequirements, formatSpecification } from './copy';
 import { RecommendationCard } from './RecommendationCard';
@@ -58,6 +59,49 @@ export function SpecificationPanel({ spec, project, busy, onEdit, onRerun, copy 
   const unanswered = questions.filter(({ answer }) => !answer?.trim());
   const followups = unanswered.flatMap(({ question }) => question.follow_up ? [question] : []);
   const [filter, setFilter] = useState<Status | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const revealed = useRef(false);
+  const pendingMove = useRef<{ id: string; top: number; previous: Specification } | null>(null);
+
+  function editWithMotion(change: Change) {
+    if (change.kind === 'recommendation' && change.state === 'considered') {
+      const id = recommendations.find((tip) => tip.id === change.recommendation_id)?.requirement_id;
+      const card = Array.from(listRef.current?.querySelectorAll<HTMLElement>('[data-requirement-id]') ?? [])
+        .find((element) => element.dataset.requirementId === id);
+      if (id && card) pendingMove.current = { id, top: card.getBoundingClientRect().top, previous: spec };
+    }
+    onEdit(change);
+  }
+
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const cards = Array.from(list.querySelectorAll<HTMLElement>('[data-requirement-id]'));
+    const easing = 'cubic-bezier(0.16, 1, 0.3, 1)';
+    if (!revealed.current) {
+      revealed.current = true;
+      const stagger = Math.min(55, 500 / Math.max(cards.length - 1, 1));
+      cards.forEach((card, index) => card.animate(
+        [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }],
+        { duration: 220, delay: index * stagger, easing, fill: 'backwards' },
+      ));
+    }
+    const move = pendingMove.current;
+    if (!move || move.previous === spec) return;
+    const confirmed = spec.analysis.requirements.some((item) => item.id === move.id && item.status === 'confirmed');
+    if (confirmed && filter && filter !== 'confirmed') {
+      setFilter(null);
+      return;
+    }
+    pendingMove.current = null;
+    const card = cards.find((element) => element.dataset.requirementId === move.id);
+    if (!confirmed || !card) return;
+    const offset = move.top - card.getBoundingClientRect().top;
+    card.animate(
+      [{ transform: `translateY(${offset}px)`, opacity: .7 }, { transform: 'none', opacity: 1 }],
+      { duration: 380, easing },
+    );
+  }, [spec, filter]);
   const groups = byStatus.map((status) => {
     const records = requirements.filter((item) => item.status === status && (
       status !== 'unclear' || !followups.some((question) =>
@@ -75,7 +119,7 @@ export function SpecificationPanel({ spec, project, busy, onEdit, onRerun, copy 
       <div className="spec-heading spec-compact-heading">
         <h2>Specification</h2>
         <div className="flex flex-wrap gap-2">
-          <Button aria-label="Copy specification" onClick={() => copy(formatSpecification(spec), 'Specification')}><CopyIcon size={16} aria-hidden="true" />Copy</Button>
+          <CopyButton iconSize={16} aria-label="Copy specification" onCopy={() => copy(formatSpecification(spec), 'Specification')}>Copy</CopyButton>
           <Button disabled={busy} aria-label="Re-analyse specification" onClick={onRerun} aria-describedby="spec-processing-note">
             <RefreshCw size={16} aria-hidden="true" />Re-analyse
           </Button>
@@ -102,7 +146,7 @@ export function SpecificationPanel({ spec, project, busy, onEdit, onRerun, copy 
             {available && <Button variant="quiet" onClick={() => copy(formatRequirements(spec), 'User requirements')}>Copy all requirements</Button>}
           </div>
           {filter && <Button variant="quiet" onClick={() => setFilter(null)}>Show all statuses</Button>}
-          <div id="requirements-list">
+          <div id="requirements-list" ref={listRef}>
           {!hasVisibleItems && <p className="text-muted mt-3">{filter
             ? `No ${filter} items in this specification.` : 'No requirements or open decisions were found.'}</p>}
           {visibleGroups.map(({ status, records, gaps, count }) => {
@@ -114,7 +158,7 @@ export function SpecificationPanel({ spec, project, busy, onEdit, onRerun, copy 
                   const issue = issues.find((candidate) => candidate.requirement_id === item.id);
                   const related = unanswered.filter(({ question }) => question.related_requirement_ids.includes(item.id));
                   return (
-                    <details className="requirement-card" data-status={status} key={item.id}>
+                    <details className="requirement-card" data-status={status} data-requirement-id={item.id} key={item.id}>
                       <summary>
                         <span className="requirement-summary">
                           <strong>{item.title}</strong>
@@ -131,15 +175,15 @@ export function SpecificationPanel({ spec, project, busy, onEdit, onRerun, copy 
                           <li key={feature.title}><strong>{feature.title}</strong><EvidenceQuote evidence={feature.evidence} project={project} /></li>,
                         )}</ul>}
                         {related.length > 0 && <div><strong>Client questions:</strong><ul className="spec-subfeatures">{related.map(({ question }) => <li key={question.id}>{question.question}</li>)}</ul></div>}
-                        <Button variant="quiet" aria-label="Copy requirement" title="Copy requirement" onClick={() => copy(formatRequirement(item), 'Requirement')}><CopyIcon size={17} aria-hidden="true" /></Button>
+                        <CopyButton variant="quiet" aria-label="Copy requirement" title="Copy requirement" onCopy={() => copy(formatRequirement(item), 'Requirement')} />
                         {status !== 'confirmed' && <RecommendationList items={recommendations.filter((tip) => tip.requirement_id === item.id)}
                           questionId={related.length === 1 ? related[0].question.id : undefined}
-                          reviews={spec.reviews} onEdit={onEdit} busy={busy} copy={copy} />}
+                          reviews={spec.reviews} onEdit={editWithMotion} busy={busy} copy={copy} />}
                       </div>
                     </details>
                   );
                 })}
-                {gaps.map(({ question }) => <details className="requirement-card" data-status={status} key={question.id}>
+                {gaps.map(({ question }) => <details className="requirement-card" data-status={status} data-requirement-id={question.id} key={question.id}>
                   <summary><span className="requirement-summary"><strong>{question.decision}</strong>
                     {suggestedTargets.has(question.id) && <span className="requirement-sub-count">View suggestion</span>}
                   </span>
@@ -154,10 +198,10 @@ export function SpecificationPanel({ spec, project, busy, onEdit, onRerun, copy 
                     <p><strong>Client question:</strong> {question.question}</p>
                     <div className="spec-actions">
                       <Link className="button button--secondary" to={`?view=responses#${question.id}`}>Record response</Link>
-                      <Button variant="quiet" aria-label="Copy requirement" title="Copy requirement" onClick={() => copy(`${question.decision}\n${question.reason}\n${question.question}`, 'Requirement')}><CopyIcon size={17} aria-hidden="true" /></Button>
+                      <CopyButton variant="quiet" aria-label="Copy requirement" title="Copy requirement" onCopy={() => copy(`${question.decision}\n${question.reason}\n${question.question}`, 'Requirement')} />
                     </div>
                     <RecommendationList items={recommendations.filter((tip) => tip.requirement_id === question.id)}
-                      questionId={question.id} reviews={spec.reviews} onEdit={onEdit} busy={busy} copy={copy} />
+                      questionId={question.id} reviews={spec.reviews} onEdit={editWithMotion} busy={busy} copy={copy} />
                   </div>
                 </details>)}
               </section>
@@ -168,7 +212,7 @@ export function SpecificationPanel({ spec, project, busy, onEdit, onRerun, copy 
               <h4>Answers recorded <span className="requirement-group-count">{answered.length}</span></h4>
               <p className="text-muted">These answers are saved for review in the Specification.</p>
               {answered.map(({ question, answer }) => (
-                <details className="requirement-card" key={question.id}>
+                <details className="requirement-card" data-requirement-id={question.id} key={question.id}>
                   <summary>
                     <span className="requirement-summary"><strong>{question.decision}</strong></span>
                     <span className="summary-labels"><span className="spec-label">Answer saved</span><ChevronDown size={16} aria-hidden="true" /></span>
@@ -187,10 +231,8 @@ export function SpecificationPanel({ spec, project, busy, onEdit, onRerun, copy 
           <section className="surface spec-panel" aria-labelledby="deliverables-title">
             <div className="spec-panel-heading">
               <h3 id="deliverables-title">Deliverables checklist</h3>
-              {features.length > 0 && <Button variant="quiet" aria-label="Copy checklist" title="Copy checklist"
-                onClick={() => copy(formatChecklist(features), 'Checklist')}>
-                <CopyIcon size={17} aria-hidden="true" />
-              </Button>}
+              {features.length > 0 && <CopyButton variant="quiet" aria-label="Copy checklist" title="Copy checklist"
+                onCopy={() => copy(formatChecklist(features), 'Checklist')} />}
             </div>
             <div aria-live="polite">
               {features.length === 0 ? <p className="text-muted">No confirmed functional features yet.</p> :

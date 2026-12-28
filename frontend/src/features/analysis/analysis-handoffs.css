@@ -1,0 +1,38 @@
+.analysis-handoffs { display: grid; gap: 14px; margin-block-end: 20px; }
+.analysis-handoffs-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: 8px; }
+.analysis-handoffs-heading h2 { font: 600 clamp(1.4rem, 2.6vw, 2rem)/1.2 var(--font-editorial); }
+.analysis-handoffs-heading p, .analysis-handoffs-inputs p, .analysis-handoff-agent p { color: var(--text-secondary); }
+.analysis-handoffs-grid, .analysis-handoffs-inputs { display: grid; align-items: start; gap: 12px; }
+.analysis-handoffs-panel { min-width: 0; padding: 14px; overflow-wrap: anywhere; }
+.analysis-handoffs-panel h3 { display: flex; align-items: center; gap: 7px; font-weight: 700; margin-block-end: 8px; }
+.analysis-handoffs-panel h3 svg { color: var(--action); flex: none; }
+.analysis-handoff-agent {
+  border: 1px solid var(--divider); border-radius: var(--control-radius);
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; padding: 8px;
+}
+.analysis-handoff-agent p { font-size: .8rem; }
+.analysis-handoffs-agents [data-highlighted='true'] .analysis-handoff-agent {
+  color: var(--action); background: var(--action-soft); border-color: var(--action);
+}
+.analysis-handoffs-agents [data-state='done'] .analysis-handoff-agent > svg:last-child { color: var(--action); }
+.analysis-handoff-label { display: flex; align-items: center; gap: 5px; padding: 4px 8px; color: var(--text-secondary); font-size: .75rem; }
+.analysis-handoffs-agents [data-highlighted='true'] .analysis-handoff-label { color: var(--action); font-weight: 700; }
+.analysis-handoffs-changes { padding-inline-start: 18px; list-style: disc; }
+.analysis-handoffs-inputs .analysis-handoffs-changes li {
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+@container (min-width: 730px) {
+  .analysis-handoffs-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); }
+}
+.analysis-handoffs { container-type: inline-size; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .analysis-handoffs-agents [data-highlighted='true'] .analysis-handoff-label,
+  .analysis-handoffs-agents [data-highlighted='true'] .analysis-handoff-agent {
+    animation: analysis-handoff-arrive 260ms cubic-bezier(.16, 1, .3, 1) both;
+  }
+}
+@keyframes analysis-handoff-arrive {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}

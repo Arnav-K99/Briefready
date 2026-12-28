@@ -1,7 +1,7 @@
 import type { WorkspaceUser as User } from './workspace';
 import { api } from './projects';
 
-type Stage = 'extractor' | 'skeptic' | 'gap_finder' | 'recommendation';
+export type Stage = 'extractor' | 'skeptic' | 'gap_finder' | 'recommendation';
 export type Category = 'functional' | 'scope' | 'deadline' | 'responsibility' | 'data_privacy' | 'performance_availability';
 
 interface Evidence {
@@ -21,6 +21,12 @@ export interface Contradiction {
   follow_up?: { reason: string; question: string } | null;
 }
 
+export type AnalysisResult = {
+  contradictions: Contradiction[];
+  requirements?: { id: string; title: string; status: 'confirmed' | 'unclear' }[];
+  gaps?: { id: string; decision: string }[];
+};
+
 export interface AnalysisRun {
   id: string;
   project_id: string;
@@ -30,7 +36,7 @@ export interface AnalysisRun {
   status: 'queued' | 'analysis_running' | 'contradiction_detected' | 'analysis_completed'
     | 'invalid_agent_output' | 'model_unavailable' | 'analysis_failed';
   stage: Stage | null;
-  result: { contradictions: Contradiction[] } | null;
+  result: AnalysisResult | null;
   message: string | null;
 }
 
@@ -48,6 +54,9 @@ export function running(run: AnalysisRun | null | undefined) {
 export const analysisApi = {
   latest(user: User, projectId: string, signal: AbortSignal) {
     return api<AnalysisRun | null>(user, `/analysis-runs/latest/${encodeURIComponent(projectId)}`, { signal });
+  },
+  get(user: User, runId: string, signal: AbortSignal) {
+    return api<AnalysisRun>(user, `/analysis-runs/${encodeURIComponent(runId)}`, { signal });
   },
   submit(user: User, projectId: string, action: AnalysisAction, key: string) {
     const consent = { allow_external_processing: true } as const;

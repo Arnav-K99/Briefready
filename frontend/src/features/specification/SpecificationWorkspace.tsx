@@ -48,6 +48,11 @@ export default function SpecificationWorkspace({ project, user, run, refresh }: 
         const runKey = ['projects', user.uid, project.id, 'analysis'];
         await queryClient.cancelQueries({ queryKey: runKey, exact: true });
         if (!isCurrentWorkspace(user.uid)) return;
+        queryClient.setQueryData(['analysis-inputs', user.uid, project.id, fresh.id], {
+          previous: { ...next.analysis, contradictions: [], gaps: next.questions.filter((entry) => entry.current)
+            .map(({ question }) => ({ id: question.id, decision: question.decision })) },
+          answers: next.questions.flatMap(({ answer }) => answer?.trim() ? [answer] : []),
+        });
         queryClient.setQueryData(runKey, fresh);
         if (window.location.pathname === pathname && new URLSearchParams(window.location.search).get('view') === 'responses') {
           void navigate(pathname, { replace: true });

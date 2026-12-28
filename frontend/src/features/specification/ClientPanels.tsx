@@ -3,7 +3,7 @@ import { analysisProviderName, groqZdr, zdrNotice } from '../../api/analysis';
 import { useEffect, useState } from 'react';
 import { Link, useBlocker, useLocation } from 'react-router-dom';
 import type { Change, QuestionEntry } from '../../api/specification';
-import { Button } from '../../components/Button';
+import { ActionButton, Button } from '../../components/Button';
 import type { Copy } from './copy';
 import { formatQuestion } from './copy';
 import { Label } from './SpecificationPanel';
@@ -17,7 +17,7 @@ export function ClientQuestions({ entries, copy }: { entries: QuestionEntry[]; c
         {!clientLinksEnabled && active.length > 0 && <Button onClick={() => copy(active.map(formatQuestion).join('\n\n'), 'Client questions')}>Copy all questions</Button>}
       </div>
       {active.length === 0 && <p className="surface spec-panel">There are no open questions in this analysis.</p>}
-      <div className="client-list">
+      <div className="client-list" data-project-reveal>
         {active.map((entry) => {
           const { question } = entry;
           return <article className="surface question-card" key={question.id}>
@@ -81,7 +81,7 @@ export function ClientResponses({ entries, busy, canRerunWithoutAnswers, onSave,
   return (
     <>
       <div className="spec-heading"><div><h2>Client responses</h2><p>Review submitted answers or record a response.</p></div></div>
-      {hasSavedAnswers && <section className="client-list" aria-label="Received answers">
+      {hasSavedAnswers && <section className="client-list" data-project-reveal aria-label="Received answers">
         <h3>Received answers</h3>
         {received.map(({ question, answer }) => <article className="surface question-card client-received" key={question.id}>
           <h3>{responseNumbers.get(question.id)}. {question.question}</h3>
@@ -91,7 +91,7 @@ export function ClientResponses({ entries, busy, canRerunWithoutAnswers, onSave,
       {unanswered.length === 0 && <p className="surface spec-panel">
         {hasSavedAnswers ? 'All current questions have saved answers.' : 'There are no open questions in this analysis.'}
       </p>}
-      <div className="client-list">
+      <div className="client-list" data-project-reveal>
         {unanswered.map(({ question }) => (
           <section className="surface question-card" key={question.id} id={question.id}>
             <div className="question-meta"><Label value={question.priority} dimension="priority" /><span>Awaiting answer</span></div>
@@ -114,9 +114,9 @@ export function ClientResponses({ entries, busy, canRerunWithoutAnswers, onSave,
       </div>
       {active.length > 0 && (
         <div className="surface spec-panel response-actions">
-          <Button disabled={busy || !dirty} onClick={() => {
+          <ActionButton pending={busy} pendingLabel="Saving…" motion="send" disabled={busy || !dirty} onClick={() => {
             void onSave(changed).then(() => setEdits({})).catch(() => {});
-          }}>{busy ? 'Saving…' : 'Save responses'}</Button>
+          }}>Save responses</ActionButton>
           {!canReanalyze && <p>Enter a client response to enable re-analysis.</p>}
           <form onSubmit={(event) => {
             event.preventDefault();
@@ -124,9 +124,9 @@ export function ClientResponses({ entries, busy, canRerunWithoutAnswers, onSave,
           }}>
             <p id="response-processing-note">Re-analysis sends the request and saved client responses to {analysisProviderName}.</p>
             {groqZdr && <p className="text-muted">{zdrNotice}</p>}
-            <Button type="submit" variant="primary" aria-describedby="response-processing-note" disabled={busy || !canReanalyze}>
-              {busy ? 'Submitting…' : 'Re-analyse responses'}
-            </Button>
+            <ActionButton pending={busy} pendingLabel="Submitting…" motion="send" type="submit" variant="primary" aria-describedby="response-processing-note" disabled={busy || !canReanalyze}>
+              Re-analyse responses
+            </ActionButton>
           </form>
         </div>
       )}

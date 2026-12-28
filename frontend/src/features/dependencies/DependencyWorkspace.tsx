@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom';
 import { dependencyApi } from '../../api/dependencies';
 import type { Brief } from '../../api/briefs';
 import type { Project } from '../../api/projects';
-import { Button } from '../../components/Button';
+import { ActionButton, Button } from '../../components/Button';
 import { isCurrentWorkspace } from '../auth/firebase';
 import { GraphView } from './GraphView';
 
@@ -54,9 +54,9 @@ export default function DependencyWorkspace({ project, user, brief, refresh }: {
           <p>Map the confirmed requirements, their sub-features and explicit dependencies.</p>
           {generate.isError && <p role="alert" className="field-error">{generate.error.message}</p>}
           <div className="spec-actions mt-3">
-            <Button variant="primary" disabled={generate.isPending} onClick={() => generate.mutate()}>
-              {generate.isPending ? 'Generating…' : 'Generate dependency graph'}
-            </Button>
+            <ActionButton pending={generate.isPending} pendingLabel="Generating…" motion="generate" variant="primary" disabled={generate.isPending} onClick={() => generate.mutate()}>
+              Generate dependency graph
+            </ActionButton>
             <Link className="button button--quiet" to="?view=brief">View approved brief</Link>
           </div>
         </section>

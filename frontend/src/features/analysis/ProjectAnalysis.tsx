@@ -3,36 +3,32 @@ import { clientLinksEnabled, sharedWorkspace } from '../../api/workspace';
 import { analysisProviderName, groqZdr, scriptedPreview, zdrNotice } from '../../api/analysis';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { WorkspaceUser as User } from '../../api/workspace';
-import { CircleAlert, LoaderCircle } from 'lucide-react';
+import { CircleAlert } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { lazy, Suspense, useEffect, useRef } from 'react';
-import { Link, Navigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { analysisApi, running } from '../../api/analysis';
-import type { AnalysisAction } from '../../api/analysis';
+import type { AnalysisAction, AnalysisResult } from '../../api/analysis';
 import type { Project } from '../../api/projects';
-import { Button } from '../../components/Button';
+import { ActionButton, Button } from '../../components/Button';
 import { showRound3Features } from '../../app/roundFeatures';
 import { isCurrentWorkspace } from '../auth/firebase';
 import { SourcePreview } from '../intake/SourcePreview';
 import { ConflictForm } from './ConflictCard';
 import { briefKey, useBrief } from '../brief/useBrief';
+import { AnalysisHandoffs } from './AnalysisHandoffs';
 
 const SrsWorkspace = lazy(() => import('../srs/SrsWorkspace'));
 const DependencyWorkspace = lazy(() => import('../dependencies/DependencyWorkspace'));
 const BriefWorkspace = lazy(() => import('../brief/BriefWorkspace'));
 const SpecificationWorkspace = lazy(() => import('../specification/SpecificationWorkspace'));
 
-const stageLabel = {
-  extractor: 'Extracting requirements',
-  skeptic: 'Checking source evidence and contradictions',
-  gap_finder: 'Finding open decisions',
-  recommendation: 'Preparing recommendations',
-};
-const analysisStages = Object.keys(stageLabel) as Array<keyof typeof stageLabel>;
-
 export function ProjectAnalysis({ project, user }: { project: Project; user: User }) {
   const queryClient = useQueryClient();
   const [search] = useSearchParams();
+  const view = search.get('view');
+  const navigate = useNavigate();
+  const observedRun = useRef<string>(null);
   const brief = useBrief(user, showRound3Features ? project.id : undefined);
   const key = ['projects', user.uid, project.id, 'analysis'] as const;
   const lastSubmit = useRef<{ fingerprint: string; key: string }>(null);
@@ -42,7 +38,27 @@ export function ProjectAnalysis({ project, user }: { project: Project; user: Use
     refetchInterval: (query) => running(query.state.data) ? 1400 : (sharedWorkspace || clientLinksEnabled) ? 5000 : false,
   });
   const runId = latest.data?.id;
+  const parentId = latest.data?.parent_run_id;
+  const savedInputs = queryClient.getQueryData<{ previous?: AnalysisResult; answers: string[] }>(
+    ['analysis-inputs', user.uid, project.id, runId],
+  );
+  const parentRun = useQuery({
+    queryKey: ['projects', user.uid, project.id, 'analysis-parent', parentId],
+    queryFn: ({ signal }) => analysisApi.get(user, parentId!, signal),
+    enabled: Boolean(parentId && running(latest.data) && !savedInputs?.previous),
+  });
+  const previousResult = savedInputs?.previous ?? parentRun.data?.result;
   const runStatus = latest.data?.status;
+  useEffect(() => {
+    if (runStatus === 'queued' || runStatus === 'analysis_running') {
+      observedRun.current = runId ?? null;
+    } else if (runId && observedRun.current === runId) {
+      observedRun.current = null;
+      if (runStatus === 'analysis_completed' && (view === 'questions' || view === 'responses')) {
+        void navigate({ search: '' }, { replace: true });
+      }
+    }
+  }, [runId, runStatus, view, navigate]);
   useEffect(() => {
     if (runId) void queryClient.invalidateQueries({ queryKey: briefKey(user.uid, project.id), exact: true });
   }, [project.id, queryClient, runId, runStatus, user.uid]);
@@ -55,7 +71,10 @@ export function ProjectAnalysis({ project, user }: { project: Project; user: Use
       }
       return analysisApi.submit(user, project.id, action, lastSubmit.current.key);
     },
-    onSuccess: async (run) => {
+    onSuccess: async (run, action) => {
+      if (action.kind === 'clarify') queryClient.setQueryData(['analysis-inputs', user.uid, project.id, run.id], {
+        previous: latest.data?.result, answers: action.clarifications.map(({ answer }) => answer),
+      });
       await queryClient.cancelQueries({ queryKey: key, exact: true });
       if (isCurrentWorkspace(user.uid)) queryClient.setQueryData(key, run);
     },
@@ -71,7 +90,6 @@ export function ProjectAnalysis({ project, user }: { project: Project; user: Use
     );
   }
   const run = latest.data;
-  const view = search.get('view');
   if (view === 'dependencies' || view === 'srs') {
     if (!showRound3Features) return <Navigate to="?view=brief" replace />;
     const name = view === 'srs' ? 'Software Requirements Specification' : 'Dependency Graph';
@@ -100,21 +118,7 @@ export function ProjectAnalysis({ project, user }: { project: Project; user: Use
     </Suspense>;
   }
   if (run && running(run)) {
-    const activeStage = run.stage ? analysisStages.indexOf(run.stage) : -1;
-    return (
-      <div className="surface analysis-notice analysis-progress" role="status">
-        <LoaderCircle className="analysis-spinner" size={22} aria-hidden="true" />
-        <div>
-          <h2>{run.parent_run_id ? 'Re-analysing the request' : 'Analysing the request'}</h2>
-          <p>{run.stage ? stageLabel[run.stage] : 'Waiting for analysis to begin'}…</p>
-          <div className="analysis-stage-track" aria-hidden="true">
-            {analysisStages.map((stage, index) => (
-              <span key={stage} data-stage={index < activeStage ? 'done' : index === activeStage ? 'active' : 'pending'} />
-            ))}
-          </div>
-        </div>
-      </div>
-    );
+    return <AnalysisHandoffs key={run.id} run={run} previous={previousResult} answers={savedInputs?.answers} />;
   }
 
   if (run?.status === 'contradiction_detected') {
@@ -176,9 +180,9 @@ export function ProjectAnalysis({ project, user }: { project: Project; user: Use
             <Button onClick={() => void latest.refetch()}>Check latest analysis</Button>
           </>
         )}
-        <Button type="submit" variant="primary" disabled={submit.isPending}>
-          {submit.isPending ? 'Submitting…' : run ? 'Retry analysis' : 'Start analysis'}
-        </Button>
+        <ActionButton pending={submit.isPending} pendingLabel="Submitting…" type="submit" variant="primary" disabled={submit.isPending}>
+          {run ? 'Retry analysis' : 'Start analysis'}
+        </ActionButton>
       </form>
     </>
   );

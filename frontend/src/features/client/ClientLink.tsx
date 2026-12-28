@@ -1,11 +1,13 @@
-import { ChevronDown, Copy, Check, Link2, Clock, ChevronLeft, ChevronRight, CalendarDays } from 'lucide-react';
+import { ChevronDown, Check, Link2, Clock, ChevronLeft, ChevronRight, CalendarDays, Lightbulb } from 'lucide-react';
 import { RecommendationDetails, type RecommendationContent } from '../specification/RecommendationCard';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useLocation } from 'react-router-dom';
 import { api } from '../../api/projects';
 import type { WorkspaceUser } from '../../api/workspace';
-import { Button } from '../../components/Button';
+import { ActionButton, Button } from '../../components/Button';
+import { AcceptButton } from '../../components/AcceptButton';
+import { CopyButton } from '../../components/CopyButton';
 import { analysisProviderName, groqZdr, zdrNotice } from '../../api/analysis';
 
 const calendarDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'full' });
@@ -114,10 +116,17 @@ export function ShareClientLink({ user, projectId }: { user: WorkspaceUser; proj
         <label htmlFor="client-share-url">Private client link</label>
         <div className="client-link-copy">
           <input id="client-share-url" value={link} readOnly onFocus={(event) => event.currentTarget.select()} />
-          <Button variant="secondary" data-copied={copied} aria-label="Copy private link" title="Copy private link" onClick={() =>
-            void navigator.clipboard.writeText(link).then(() => setCopied(true), () => {
+          <CopyButton aria-label="Copy private link" title="Copy private link" onCopy={async () => {
+            try {
+              await navigator.clipboard.writeText(link);
+              setCopied(true);
+              return true;
+            } catch {
+              setCopied(false);
               document.getElementById('client-share-url')?.focus();
-            })}>{copied ? <Check size={17} aria-hidden="true" /> : <Copy size={17} aria-hidden="true" />}</Button>
+              return false;
+            }
+          }} />
         </div>
         <div className="client-share-meta">
           <p><Clock size={15} aria-hidden="true" /> Expires {new Date(create.data.expires_at).toLocaleString()}.</p>
@@ -156,7 +165,6 @@ export function ClientLink() {
   const answered = items.filter((entry) => (edits[entry.id] ?? entry.answer).trim()).length;
   const changed = items.filter((item) => item.id in edits && edits[item.id].trim() !== item.answer);
   const [submitted, setSubmitted] = useState<Receipt>();
-  const receipt = submitted ?? data?.receipt;
   const [showAnswers, setShowAnswers] = useState(false);
   const save = useMutation({
     mutationFn: () => api<Receipt>(null, '/client-links/answers', {
@@ -167,8 +175,20 @@ export function ClientLink() {
           .map(({ id }) => ({ conflict_id: id, answer: edits[id].trim() })) : [],
       }),
     }),
-    onSuccess: setSubmitted,
   });
+  useEffect(() => {
+    if (!save.data) return;
+    const result = save.data;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setSubmitted(result);
+      return;
+    }
+    const timeout = window.setTimeout(() => setSubmitted(result), 650);
+    return () => window.clearTimeout(timeout);
+  }, [save.data]);
+  const receipt = submitted ?? (save.isSuccess ? undefined : data?.receipt);
+  const submitting = save.isPending || save.isSuccess;
+
   function applySuggestion(edit: boolean) {
     if (!item?.suggestion || save.isPending) return;
     const { id, suggestion } = item;
@@ -189,13 +209,13 @@ export function ClientLink() {
         <h1>{data?.title ?? 'Client review'}</h1>
         <span className="client-review-header-label">Client review</span>
       </header>
-      {receipt ? <section className="surface spec-panel client-submission" aria-labelledby="client-submission-title">
-        <span className="client-share-icon"><Check size={22} aria-hidden="true" /></span>
+      {receipt ? <section className="surface spec-panel client-submission action-motion-output" aria-labelledby="client-submission-title">
+        <span className="client-share-icon"><Check className="action-motion-check" size={22} aria-hidden="true" /></span>
         <h2 id="client-submission-title" tabIndex={-1} ref={(element) => element?.focus()}>Answers submitted</h2>
         <p>{receipt.analysis_queued ? 'Your answers were saved and re-analysis was queued.' : 'Your answers were saved. The project owner can start re-analysis from the specification.'}</p>
         <Button variant="secondary" aria-expanded={showAnswers} aria-controls="client-submitted-answers"
           onClick={() => setShowAnswers(!showAnswers)}>{showAnswers ? 'Hide answers' : 'View answers'}</Button>
-        <dl id="client-submitted-answers" className="client-list" hidden={!showAnswers}>
+        <dl id="client-submitted-answers" className="client-list" data-project-reveal hidden={!showAnswers}>
           {receipt.answers.map((entry, index) => <div key={entry.id}><dt>{index + 1}. {entry.prompt}</dt><dd>{entry.answer}</dd></div>)}
         </dl>
       </section> : !valid || review.isError ? <p role="alert">{review.error?.message ?? 'This client link is invalid.'}</p>
@@ -203,7 +223,7 @@ export function ClientLink() {
         : !item ? <p>There are no questions available right now.</p>
         : <form className="client-review-form" onSubmit={(e) => {
           e.preventDefault();
-          save.mutate();
+          if (!submitting) save.mutate();
         }}>
           <div className="client-review-grid">
             <nav className="surface spec-panel client-question-nav" aria-label="Questions">
@@ -223,7 +243,7 @@ export function ClientLink() {
                 </li>)}
               </ol>
             </nav>
-            <section className="client-review-card" aria-label="Question and answer list">
+            <section className="client-review-card" data-project-reveal aria-label="Question and answer list">
               {items.map((entry, index) => {
                 const open = entry.id === item.id;
                 const answerId = `client-answer-${entry.id}`;
@@ -260,12 +280,12 @@ export function ClientLink() {
                 </div> :
                 <details className="client-suggestion-enter" key={item.id} open>
                   <summary className="button button--quiet client-suggestion-trigger">
-                    Suggestion <ChevronDown size={16} aria-hidden="true" />
+                    <Lightbulb size={16} aria-hidden="true" /> Suggestion <ChevronDown size={16} aria-hidden="true" />
                   </summary>
                   <div className="spec-recommendation">
                     <RecommendationDetails item={item.suggestion} />
                     <div className="spec-actions">
-                      <Button variant="quiet" disabled={save.isPending} onClick={() => applySuggestion(false)}>Accept</Button>
+                      <AcceptButton disabled={submitting} onAccept={() => applySuggestion(false)} />
                       <Button variant="quiet" disabled={save.isPending} onClick={() => applySuggestion(true)}>Modify</Button>
                       <Button variant="quiet" onClick={() => setRejected((old) => ({ ...old, [item.id]: true }))}>Reject</Button>
                       <Button variant="quiet" onClick={() => {
@@ -286,9 +306,9 @@ export function ClientLink() {
           </>}
           {save.isError && <p role="alert">{save.error.message}</p>}
           <div className="client-review-footer">
-            <Button type="submit" variant="primary" aria-describedby="client-submit-processing" disabled={!changed.length || save.isPending}>
-              {save.isPending ? 'Saving…' : 'Save answers'}
-            </Button>
+            <ActionButton pending={save.isPending} pendingLabel="Sending answers…" motion="rocket" completed={save.isSuccess} type="submit" variant="primary" aria-describedby="client-submit-processing" disabled={!changed.length || save.isPending}>
+              Send answers
+            </ActionButton>
             <span role="status">{save.isPending ? 'Saving responses' : changed.length ? 'Unsaved changes' :
               save.isSuccess || answered ? 'All changes saved' : ''}</span>
           </div>

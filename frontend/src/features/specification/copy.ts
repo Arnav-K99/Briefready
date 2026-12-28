@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { QuestionEntry, Recommendation, Requirement, Review, Specification } from '../../api/specification';
 
-export type Copy = (text: string, label: string) => void;
+export type Copy = (text: string, label: string) => Promise<boolean>;
 
 export function useCopy() {
   const [message, setMessage] = useState('');
@@ -9,8 +9,10 @@ export function useCopy() {
     try {
       await navigator.clipboard.writeText(text);
       setMessage(`${label} copied.`);
+      return true;
     } catch {
       setMessage(`Could not copy ${label.toLowerCase()}. Check your browser clipboard permissions.`);
+      return false;
     }
   }
   return { copy, message };

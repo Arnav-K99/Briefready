@@ -2,13 +2,13 @@ import { sharedWorkspace } from '../api/workspace';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, NavLink, Outlet, useLocation, useMatches, useNavigationType } from 'react-router-dom';
-import { ClipboardList, FileText, FolderOpen, GitFork, MessagesSquare, Plus, Reply } from 'lucide-react';
+import { ClipboardList, FileText, FolderOpen, GitFork, MessagesSquare, Moon, Plus, Reply, Sun } from 'lucide-react';
 import type { Project } from '../api/projects';
 import { useAuth } from '../features/auth/AuthProvider';
-import { useBrief } from '../features/brief/useBrief';
 import { showRound3Features } from './roundFeatures';
 import { demoLink, demoPath, demoStages } from '../features/demo/market';
 import { useDraft } from '../features/intake/draft';
+import { useBrief } from '../features/brief/useBrief';
 
 const projectStages = [
   { title: 'Specification', view: 'specification', Icon: ClipboardList },
@@ -76,7 +76,7 @@ export function WorkspaceLayout() {
           <span className="wordmark-icon" aria-hidden="true">b.</span>
           briefready
         </Link>
-        <div className="workspace-card">
+        <div className="workspace-card" key={savedProjectId ?? 'draft'} data-project-open={Boolean(savedProjectId)}>
           <FolderOpen aria-hidden="true" size={17} />
           <div className="min-w-0">
             <div className="workspace-label">Current project</div>
@@ -92,23 +92,28 @@ export function WorkspaceLayout() {
               <FileText aria-hidden="true" />{title}
             </Link>
           ))}
-          {savedProjectId && projectStages.map(({ title, view, Icon }) => (
-            <Link key={view} to={view === "specification" ? pathname : `${pathname}?view=${view}`}
-              aria-current={stage === view ? 'page' : undefined} className="nav-item">
-              <Icon aria-hidden="true" />{title}
-            </Link>
-          ))}
-          {showRound3Features && savedProjectId && brief.data?.status === 'approved' && (<>
-            <Link to={`${pathname}?view=dependencies`} aria-current={stage === 'dependencies' ? 'page' : undefined} className="nav-item">
-              <GitFork aria-hidden="true" />Dependency Graph
-            </Link>
-            <Link to={`${pathname}?view=srs`} aria-current={stage === 'srs' ? 'page' : undefined} className="nav-item">
-              <ClipboardList aria-hidden="true" />SRS
-            </Link>
-          </>)}
+          {savedProjectId && <div key={savedProjectId} className="project-navigation" data-project-reveal>
+            {projectStages.map(({ title, view, Icon }) => (
+              <Link key={view} to={view === 'specification' ? pathname : `${pathname}?view=${view}`}
+                aria-current={stage === view ? 'page' : undefined} className="nav-item">
+                <Icon aria-hidden="true" />{title}
+              </Link>
+            ))}
+            {showRound3Features && brief.data?.status === 'approved' && <>
+              <Link to={`${pathname}?view=dependencies`} aria-current={stage === 'dependencies' ? 'page' : undefined} className="nav-item">
+                <GitFork aria-hidden="true" />Dependency Graph
+              </Link>
+              <Link to={`${pathname}?view=srs`} aria-current={stage === 'srs' ? 'page' : undefined} className="nav-item">
+                <ClipboardList aria-hidden="true" />SRS
+              </Link>
+            </>}
+          </div>}
         </nav>
         <div className="sidebar-footer">
-          <button type="button" className="nav-item" aria-pressed={dark} onClick={() => setDark(!dark)}>Dark mode</button>
+          <button type="button" className="nav-item sidebar-theme-toggle" aria-label="Dark mode" aria-pressed={dark}
+            title={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={() => setDark(!dark)}>
+            {dark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+          </button>
           <p className="sidebar-note">{inDemo ? 'This walkthrough uses prepared sample results.' : sharedWorkspace ? 'Projects are shared in this workspace.' : 'Saved projects are available in this browser.'}</p>
         </div>
       </aside>

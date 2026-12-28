@@ -50,7 +50,7 @@ export function Projects() {
         <Link className="button button--primary" to="/"><Plus size={17} aria-hidden="true" />New project</Link>
       </div>}
       {projects.length > 0 && (
-        <ol className="surface projects-list">
+        <ol className="surface projects-list" data-project-reveal>
           {projects.map((project, index) => (
             <li key={project.id} className="project-list-item">
               <div className="project-row">

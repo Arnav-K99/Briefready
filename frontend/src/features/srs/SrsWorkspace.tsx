@@ -1,12 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { WorkspaceUser as User } from '../../api/workspace';
-import { Copy, Printer } from 'lucide-react';
+import { Printer } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { Brief } from '../../api/briefs';
 import type { Project } from '../../api/projects';
 import { srsApi } from '../../api/srs';
 import type { SrsDocument } from '../../api/srs';
-import { Button } from '../../components/Button';
+import { ActionButton, Button } from '../../components/Button';
+import { CopyButton } from '../../components/CopyButton';
 import { isCurrentWorkspace } from '../auth/firebase';
 import { useCopy } from '../specification/copy';
 
@@ -58,9 +59,9 @@ export default function SrsWorkspace({ project, user, brief, refresh }: {
       <p>Generate a document from approved Project Brief version {brief.version} and its source analysis.</p>
       {generate.isError && <p role="alert" className="field-error">{generate.error.message}</p>}
       <div className="spec-actions mt-3">
-        <Button variant="primary" disabled={generate.isPending} onClick={() => generate.mutate()}>
-          {generate.isPending ? 'Generating…' : 'Generate SRS'}
-        </Button>
+        <ActionButton pending={generate.isPending} pendingLabel="Generating…" motion="generate" variant="primary" disabled={generate.isPending} onClick={() => generate.mutate()}>
+          Generate SRS
+        </ActionButton>
         <Link className="button button--quiet" to="?view=brief">View approved brief</Link>
       </div>
     </section>;
@@ -71,12 +72,12 @@ export default function SrsWorkspace({ project, user, brief, refresh }: {
 export function SrsViewer({ current, showDependencies = false }: { current: SrsDocument; showDependencies?: boolean }) {
   const { copy, message } = useCopy();
   return <section className="brief-layout srs-layout">
-    <article className="surface brief-document srs-document" aria-labelledby="srs-title">
+    <article className="surface brief-document srs-document action-motion-output" aria-labelledby="srs-title">
       <header className="brief-doc-header">
         <span className="brief-brand" translate="no">briefready.</span>
         <div role="group" aria-label="SRS document actions" className="spec-actions brief-screen-only">
           {showDependencies && <Link className="button button--secondary" to="?view=dependencies">Dependency Graph</Link>}
-          <Button onClick={() => copy(plainText(current), 'SRS')}><Copy size={16} aria-hidden="true" />Copy SRS</Button>
+          <CopyButton iconSize={16} onCopy={() => copy(plainText(current), 'SRS')}>Copy SRS</CopyButton>
           <Button onClick={() => window.print()}><Printer size={16} aria-hidden="true" />Print / Save as PDF</Button>
         </div>
       </header>
@@ -85,7 +86,7 @@ export function SrsViewer({ current, showDependencies = false }: { current: SrsD
         <p>{current.title} · Approved Project Brief version {current.brief_version}</p>
         <p className="spec-copy-feedback brief-screen-only" role="status">{message}</p>
       </div>
-      <div className="brief-content">
+      <div className="brief-content" data-project-reveal>
         {current.sections.map((section, index) => <section className="srs-section" key={section.id} aria-labelledby={`srs-${section.id}`}>
           <h3 id={`srs-${section.id}`}>{index + 1}. {section.title}</h3>
           {section.entries.length ? section.entries.map((entry) => <div className="srs-entry" key={entry.id}>

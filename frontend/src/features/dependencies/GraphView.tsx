@@ -92,7 +92,7 @@ export function GraphView({ graph, project, narrow }: { graph: DependencyGraph; 
   }, []);
   return (
     <>
-      {nodes.length > 0 ? <div className="dependency-grid">
+      {nodes.length > 0 ? <div className="dependency-grid" data-project-reveal>
         <div className="surface graph-canvas" aria-label="Interactive dependency graph" role="region">
           <ReactFlow
             nodes={nodes}

@@ -1,13 +1,14 @@
-import { Info } from 'lucide-react';
+import { Info, Lightbulb } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { Recommendation, Review } from '../../api/specification';
 import { Button } from '../../components/Button';
+import { AcceptButton } from '../../components/AcceptButton';
 
 export type RecommendationContent = Pick<Recommendation, 'title' | 'explanation' | 'reason' | 'benefit' | 'trade_offs'>;
 
 export function RecommendationDetails({ item, headingId }: { item: RecommendationContent; headingId?: string }) {
   return <>
-      <strong className="spec-recommendation-label">Suggestion:</strong>
+      <strong className="spec-recommendation-label"><Lightbulb size={15} aria-hidden="true" />Suggestion:</strong>
       <h5 id={headingId}>{item.title}</h5>
       <p>{item.explanation}</p>
       <details className="spec-recommendation-details">
@@ -47,10 +48,8 @@ export function RecommendationCard({ item, review, busy, onReview, onUseAsRespon
         </form>
       ) : (
         <div className="spec-actions">
-          <Button variant="quiet" disabled={busy || review?.state === 'considered'}
-            onClick={() => onReview({ state: 'considered', modification: null })}>
-            {review?.state === 'considered' ? 'Accepted' : 'Accept'}
-          </Button>
+          <AcceptButton disabled={busy} accepted={review?.state === 'considered'}
+            onAccept={() => onReview({ state: 'considered', modification: null })} />
           <Button variant="quiet" disabled={busy} onClick={() => setEditing(true)}>Modify</Button>
           <Button variant="quiet" disabled={busy} onClick={() => onReview({ state: 'rejected', modification: null })}>Reject</Button>
           <Button variant="quiet" onClick={onCopy} aria-label="Copy recommendation">Copy</Button>

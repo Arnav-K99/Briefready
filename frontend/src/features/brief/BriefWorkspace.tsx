@@ -1,14 +1,15 @@
 import { analysisProviderName, groqZdr, zdrNotice } from '../../api/analysis';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { WorkspaceUser as User } from '../../api/workspace';
-import { Copy, PencilLine, Printer } from 'lucide-react';
+import { PencilLine, Printer } from 'lucide-react';
 import { lazy, Suspense, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import type { AnalysisRun } from '../../api/analysis';
 import { briefApi } from '../../api/briefs';
 import type { BriefAction } from '../../api/briefs';
 import type { Project } from '../../api/projects';
-import { Button } from '../../components/Button';
+import { ActionButton, Button } from '../../components/Button';
+import { CopyButton } from '../../components/CopyButton';
 import { showRound3Features } from '../../app/roundFeatures';
 import { isCurrentWorkspace } from '../auth/firebase';
 import { DocumentContent, documentText } from './BriefDocument';
@@ -71,9 +72,9 @@ export default function BriefWorkspace({ project, user, run }: { project: Projec
       <h2>Project brief</h2>
       {ready ? <>
         <p className="text-muted">Create a draft from the confirmed requirements and open decisions.</p>
-        <Button variant="primary" className="mt-3" disabled={busy} onClick={() => change.mutate({ kind: 'generate' })}>
-          {busy ? 'Generating…' : 'Generate project brief'}
-        </Button>
+        <ActionButton pending={busy} pendingLabel="Generating…" motion="generate" variant="primary" className="mt-3" disabled={busy} onClick={() => change.mutate({ kind: 'generate' })}>
+          Generate project brief
+        </ActionButton>
       </> : <p className="text-muted">Complete the project analysis before generating a brief. <Link to="?view=specification">Open analysis</Link></p>}
       {change.isError && <p className="field-error" role="alert">{change.error.message}</p>}
     </section>;
@@ -83,19 +84,21 @@ export default function BriefWorkspace({ project, user, run }: { project: Projec
     try {
       await navigator.clipboard.writeText(`${current!.title}\n\n${documentText(current!.content)}`);
       setCopyStatus('Project brief copied.');
+      return true;
     } catch {
       setCopyStatus('Could not copy the brief. Check your browser clipboard permissions.');
+      return false;
     }
   }
 
   return (
     <section className="brief-layout" aria-label="Project brief workspace">
-      <article className="brief-document surface">
+      <article className="brief-document surface action-motion-output">
         <header className="brief-doc-header">
           <span className="brief-brand" translate="no">briefready.</span>
           <div className="brief-doc-tools brief-screen-only" role="group" aria-label="Document actions">
             <Button aria-label="Print project brief" title="Print or save as PDF" disabled={editing} onClick={() => window.print()}><Printer size={17} aria-hidden="true" /></Button>
-            <Button aria-label="Copy project brief" title="Copy project brief" disabled={editing} onClick={() => void copy()}><Copy size={17} aria-hidden="true" /></Button>
+            <CopyButton aria-label="Copy project brief" title="Copy project brief" disabled={editing} onCopy={copy} />
             <Button aria-label="Edit project brief" title="Edit project brief" disabled={!currentRun || editing || busy || refining}
               onClick={() => { change.reset(); setEditing(true); }}><PencilLine size={17} aria-hidden="true" /></Button>
           </div>
@@ -110,20 +113,20 @@ export default function BriefWorkspace({ project, user, run }: { project: Projec
           <BriefEditor key={current.version} content={current.content} busy={change.isPending}
             onCancel={() => { change.reset(); setEditing(false); }}
             onSave={(content) => change.mutate({ kind: 'edit', version: current.version, content })} />
-        </Suspense> : <div className="brief-content"><DocumentContent node={current.content} /></div>}
+        </Suspense> : <div className="brief-content" data-project-reveal><DocumentContent node={current.content} /></div>}
       </article>
-      <aside className="brief-aside brief-screen-only">
+      <aside className="brief-aside brief-screen-only" data-project-reveal>
         {showRound3Features && <section className="surface spec-panel">
           <h3>Brief versions</h3>
           <p className="text-muted">Version {current.version} · {current.summary}</p>
           <Button className="mt-3" disabled={editing || busy} onClick={() => { change.reset(); setHistoryOpen(true); }}>Previous versions</Button>
         </section>}
         <section className="surface spec-panel">
-          <h3>{current.status === 'approved' ? 'Brief approved' : 'Review and approve'}</h3>
+          <h3>{current.status === 'approved' ? 'Brief approved'  : 'Review and approve'}</h3>
           {current.status === 'approved' ? <p className="text-muted">{showRound3Features ? 'This version is the approved baseline for the Dependency Graph and SRS.' : 'This brief is approved.'}</p>
             : <p className="text-muted">Approve this version as the working project baseline.</p>}
           {!currentRun ? <div className="brief-approval-actions">
-            {ready ? <Button disabled={busy} onClick={() => change.mutate({ kind: 'generate' })}>Generate from latest analysis</Button>
+            {ready ? <ActionButton pending={busy} pendingLabel="Generating…" motion="generate" onClick={() => change.mutate({ kind: 'generate' })}>Generate from latest analysis</ActionButton>
               : <Link className="button button--secondary" to="?view=specification">Open latest analysis</Link>}
           </div> : <div className="brief-approval-actions">
             {current.status !== 'approved' && <Button variant="primary" disabled={busy || editing || refining || current.status === 'returned'}
@@ -145,7 +148,7 @@ export default function BriefWorkspace({ project, user, run }: { project: Projec
                 <span>Send the request and client update to {analysisProviderName} for re-analysis.</span></label>
                 {groqZdr && <p className="text-muted">{zdrNotice}</p>}
               {refine.isError && <p className="field-error" role="alert">{refine.error.message}</p>}
-              <div className="spec-actions"><Button type="submit" variant="primary" disabled={busy}>{busy ? 'Submitting…' : 'Submit client update'}</Button>
+              <div className="spec-actions"><ActionButton pending={busy} pendingLabel="Submitting…" motion="send" type="submit" variant="primary" disabled={busy}>Submit client update</ActionButton>
                 <Button disabled={busy} onClick={() => { refine.reset(); setRefining(false); setUpdate(''); }}>Cancel update</Button></div>
             </form>
           )}

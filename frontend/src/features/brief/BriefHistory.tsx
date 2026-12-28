@@ -53,7 +53,7 @@ export function BriefHistory({ user, brief, onClose, onRestore, busy, error }: {
       {history.isError && !history.data && <p className="field-error" role="alert">{history.error.message}</p>}
       {!history.isPending && !history.isError && previous.length === 0 && <p>Previous versions will appear after you save a change.</p>}
       {previous.length > 0 && <div className="brief-version-grid">
-        <div className="brief-version-list" role="group" aria-label="Saved versions">
+        <div className="brief-version-list" data-project-reveal role="group" aria-label="Saved versions">
           {previous.map((item) => <button type="button" key={item.version}
             aria-pressed={item.version === version} disabled={busy} onClick={() => {
               setSelected(item.version);
@@ -94,7 +94,7 @@ export function BriefHistory({ user, brief, onClose, onRestore, busy, error }: {
               {against !== brief.version && target.isError && <p className="field-error" role="alert">{target.error.message}</p>}
               {comparison ? <BriefComparison key={`${snapshot.data.version}:${comparison.version}`} from={snapshot.data} to={comparison} />
                 : target.isPending && <p role="status">Loading comparison…</p>}
-            </> : <div className="brief-content"><DocumentContent node={snapshot.data.content} /></div>}
+            </> : <div className="brief-content" data-project-reveal><DocumentContent node={snapshot.data.content} /></div>}
             {error && <p className="field-error" role="alert">{error}</p>}
             <div className="brief-restore">
               <p>Restoring adds a new draft and keeps every saved version.</p>
