@@ -8,6 +8,7 @@ import { useAuth } from '../features/auth/AuthProvider';
 import { showRound3Features } from './roundFeatures';
 import { demoLink, demoPath, demoStages } from '../features/demo/market';
 import { useDraft } from '../features/intake/draft';
+import { HowItWorks } from '../features/walkthrough/HowItWorks';
 import { useBrief } from '../features/brief/useBrief';
 
 const projectStages = [
@@ -110,6 +111,7 @@ export function WorkspaceLayout() {
           </div>}
         </nav>
         <div className="sidebar-footer">
+          <HowItWorks />
           <button type="button" className="nav-item sidebar-theme-toggle" aria-label="Dark mode" aria-pressed={dark}
             title={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={() => setDark(!dark)}>
             {dark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
