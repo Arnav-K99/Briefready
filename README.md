@@ -1,155 +1,138 @@
 # BriefReady
 
-BriefReady helps freelancers and project teams turn an informal client request into a specification they can review and an approved Project Brief they can work from. It surfaces conflicting instructions early, asks the client for missing decisions, and keeps each confirmed requirement tied to the material that supports it.
+BriefReady helps freelancers and small teams turn a client message into requirements they can review and a Project Brief they can approve. It shows the evidence behind confirmed requirements, flags conflicting instructions, and gives the client specific questions to answer before work begins.
 
-[Open the live app](https://briefready-arnav-k99.netlify.app/) · [GitHub Actions](https://github.com/Arnav-K99/Briefready/actions/workflows/integration.yml)
+**[Open the live workspace](https://briefready-workspace-five.vercel.app/)** · [Explore the Neighbourhood Market demo](https://briefready-workspace-five.vercel.app/demo/market) · [Integration checks](https://github.com/Arnav-K99/Briefready/actions/workflows/integration.yml)
 
+## Try it for the first time
 
-## Try it
+The hosted workspace opens without a sign-up form. Start with the [read-only demo](https://briefready-workspace-five.vercel.app/demo/market) to see the workflow with sample data, or run through the steps below with your own **fictional** request. The live workspace is shared. Other visitors can see and edit saved shared projects, including the request and its supporting documents. Keep confidential client material out of the public workspace.
 
-1. Open the live app and start a new project.
-2. Start a **New project** and paste a client request. You can attach up to three plain-text `.txt` files, each up to 64 KiB. Review the source material and save the project.
-3. Start analysis. If BriefReady finds a blocking contradiction, review the quoted statements, record the client’s clarification, and recheck the saved answers.
-4. Review the **Specification**. Open any Confirmed, Unclear, or Missing item to inspect its evidence, question, or recommendation. Save client responses and re-analyse when you have new information.
-5. Generate the **Project Brief**, edit the draft, and approve it when the scope is ready. You can copy or print the brief.
+1. Open **New project**. Paste a client request or choose **Neighbourhood Market** under **Try a sample request**. You can attach up to three `.txt` files of up to 64 KiB each. Click **Review request**. If you loaded a sample, click **Use as my request** to save it as a project. Give the project a unique name and click **Save project**.
+2. Review the processing checkbox, check it, and select **Start analysis**. If BriefReady finds conflicting instructions, read the two quoted statements, enter the client's decision, and select **Recheck saved clarifications**.
+3. Open **Specification**. Expand a requirement to see its evidence. **Confirmed** items contribute to the scope. **Unclear** items need a decision, and **Missing** items need information. The **Deliverables checklist** lists confirmed functional features and pages.
+4. Open **Client questions**. Use **Record response** if you already know the answer, or use **Create a private link**. Pick an end date, click **Done**, create the link, and send it to the client. The client opens it without an account, answers the questions, and selects **Send answers**. BriefReady saves the answers and queues re-analysis when available. If you enter the answers yourself, choose **Re-analyse responses** in **Client responses**.
+5. Open **Project brief** and select **Generate project brief**. Review and edit the draft, then click **Approve project brief** when it reflects the agreed scope. Use **Previous versions** to preview or compare drafts, or restore one as a new draft. You can also copy or print the brief.
+6. Open **SRS** to generate the Software Requirements Specification, and **Dependency Graph** to map confirmed features and explicit prerequisites. Both use the approved brief's source analysis. Use **Full map** to expand the graph. Open **Saved projects** to return to your project later.
 
-Here’s a fictional request to use in the walkthrough:
+**How it works** in the sidebar shows each step with screenshots. If analysis fails, check the message and retry from the project. The saved request and responses stay available. Save before leaving the intake page if you want to keep the draft.
 
-> We need a website for a neighbourhood market. Visitors should be able to browse vendor listings on their phones. Visitors must sign in to see vendor listings, but the listings must also be public without sign-in. The client will provide vendor names and photos.
+## Final Round 3 features
 
-Saved projects are available in the browser profile where you created them. For new visitors, clearing site storage removes access to that workspace.
+These are the three improvements named in the Round 2 submission.
 
-## What the app does
-
-| Area | How it works |
+| Improvement | What you can do |
 | --- | --- |
-| **Intake and saved projects** | Saves the original request and supporting text. Signed-in users can reopen, rename, or delete their own saved projects. |
-| **Contradiction review** | Shows conflicting source statements and asks for a client decision. Blocking conflicts pause the workflow before the Specification. Saved clarifications can be rechecked together. |
-| **Specification** | Groups items into Confirmed, Unclear, and Missing. The first completed analysis aims to list at least seven review items. If the source is sparse, additional items are open decisions for the client. Re-analysis has no minimum and can reflect additions or removals in client scope. |
-| **Required decisions** | Checks for Target Audience and Project Scope and asks about either topic when it is unresolved. Confirmed answers carry into newly generated briefs. |
-| **Client questions and recommendations** | Users can copy questions, save answers, and accept, modify, reject, or copy concrete recommendations. If no practical recommendation is supported, the question stays open. |
-| **Deliverables Checklist** | Lists confirmed functional features by name. The list updates when a confirmation saves and appears in newly generated Project Briefs. |
-| **Project Brief** | Builds an editable brief from the reviewed specification. Users can approve it or return it for clarification, and can copy or print the document. |
+| **Dependency Graph** | See confirmed requirements and their sub-features, inspect source evidence, and follow explicit prerequisite arrows. Search or focus a feature, zoom, use the minimap, or see the full map. Grouping connections show which sub-features belong together. |
+| **Software Requirements Specification (SRS)** | Generate a structured document with a cover, contents, revision history, expanded requirements, verification guidance and references. Review open decisions separately from approved scope. Copy the document or print it to PDF. |
+| **Brief Version Management** | Preview and compare saved snapshots, review approval history, and restore an older version as a new draft. SRS and graph artifacts are saved against the approved brief version and source analysis. |
 
-## How the pieces fit together
+Round 3 also completed the private client review flow, numbered responses and submission receipts, and re-analysis from saved answers. Saved projects gained search, date filters, sorting, duplicate-name checks, and an inline delete confirmation. The workspace now has light and dark themes, agent progress states, copy and submit feedback, and a ten-step walkthrough.
 
-```mermaid
-flowchart LR
-    User[Client request and supporting text] --> UI[React workspace]
-    UI -->|Email and password| Auth[Firebase Authentication]
-    UI -->|Firebase ID token| API[FastAPI]
-    API -->|Projects, decisions, and briefs| DB[(Cloud Firestore)]
-    API --> Worker[Analysis worker]
-    Worker --> Extractor[Extractor]
-    Extractor --> Skeptic[Skeptic]
-    Skeptic --> Gate{Blocking contradiction?}
-    Gate -->|Yes| Clarification[Record client clarification]
-    Clarification --> UI
-    Gate -->|No| Gaps[Gap Finder]
-    Gaps --> Recommendations[Recommendation Agent]
-    Recommendations -->|Validated result| API
-    API -->|Specification and brief| UI
-```
+## Run locally from a fresh clone
 
-- **Frontend.** React, TypeScript, Vite, React Router, and TanStack Query. Netlify serves the workspace and its direct URLs.
-- **Backend.** Python and FastAPI on Render. The API verifies Firebase ID tokens and checks project ownership. Analysis jobs run in a background worker, and the frontend polls for progress and results.
-- **Authentication and storage.** Firebase Authentication creates a persistent anonymous session for new visitors. The API verifies the Firebase ID token and scopes all project access to its owner. Cloud Firestore stores saved projects, the original source text, analysis results, client responses, and briefs. Firestore rules and API ownership checks control access.
-- **Analysis and documents.** LangGraph coordinates the four agents. Pydantic checks the structure of each response, and domain validation checks references and exact source excerpts. The backend assembles the brief from the reviewed analysis and saved decisions.
-
-### The four agents
-
-| Agent | Output |
-| --- | --- |
-| **Extractor** | Structured requirements with supporting quotes from the supplied material. |
-| **Skeptic** | Contradictions and issues that affect how requirements can be confirmed. |
-| **Gap Finder** | Missing or unclear decisions, phrased as questions for the client. |
-| **Recommendation Agent** | Concrete options with rationale, benefits, and trade-offs. |
-
-Re-analysis reuses the original material and saved client responses. The application tries to preserve confirmed decisions and unrelated open questions when new answers arrive. An answer that changes scope can change what appears in the next Specification.
-
-## Models and inference configuration
-
-| Provider | Default model | Backend key | Supported role |
-| --- | --- | --- | --- |
-| Groq | `openai/gpt-oss-120b` | `GROQ_API_KEY` | Primary when `AI_PROVIDER=groq`. |
-| NVIDIA | `nvidia/nemotron-3-ultra-550b-a55b` | `NVIDIA_API_KEY` | Standalone primary or Groq fallback. |
-| Google Gemini | `gemini-3.1-flash-lite` | `GEMINI_API_KEY` | Optional alternative Groq fallback. |
-
-Set `GROQ_FALLBACK=nvidia`, `gemini`, or `none` when using Groq. With a fallback configured, an eligible rate limit, timeout, or connection failure can switch an individual call to that provider. The application uses one key per configured provider. Keys and model overrides belong in the backend environment. The Firebase web configuration belongs in the frontend build.
-
-Provider output is validated before it becomes a saved analysis. When validation fails, the application can request a correction. An inference failure leaves the project and saved client responses available for retry.
-
-## Run locally
-
-Use Node.js 22, Python 3.12, and a JDK compatible with the Firebase CLI. Run the commands from the repository root.
+Use **Node.js 22.12 or later in the 22.x line**, **Python 3.12**, **Java 21** and Git. The integration workflow uses Firebase CLI 15.39.0. Run these commands in a POSIX-compatible shell, such as Bash, Zsh, or WSL.
 
 ```sh
+git clone https://github.com/Arnav-K99/Briefready.git
+cd Briefready
+
 python3.12 -m venv backend/.venv
 backend/.venv/bin/python -m pip install -r backend/requirements-dev.txt
 npm ci --prefix frontend
 npm install -g firebase-tools@15.39.0
 ```
 
-Start the emulators in one terminal:
+The following three terminals assume your current directory is the repository root. This setup uses local Firebase emulators. You can save and reopen projects, try the read-only demo, and use the scripted test journey without cloud credentials or an AI key.
+
+### Terminal 1 · Firebase emulators
 
 ```sh
 firebase emulators:start --project demo-briefready --only auth,firestore
 ```
 
-Start FastAPI in a second terminal:
+Wait for the Auth and Firestore emulators to start on ports **9099** and **8080**.
+
+### Terminal 2 · API and local test model
 
 ```sh
 cd backend
 set -a
 . ./.env.example
-if [ -f .env ]; then . ./.env; fi
 set +a
-.venv/bin/uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --no-access-log
+.venv/bin/python -m uvicorn --app-dir tests phase7_harness:factory --factory --host 127.0.0.1 --port 8000
 ```
 
-To enable live inference locally, create a git-ignored `backend/.env` and set `AI_PROVIDER` and the corresponding provider key. For Groq with NVIDIA fallback, set `AI_PROVIDER=groq`, `GROQ_FALLBACK=nvidia`, and both provider keys. Load only synthetic client requests when testing a hosted provider.
+The local test model is meant for the exact synthetic request below. The [API health endpoint](http://127.0.0.1:8000/health) should return `{"status":"ok"}`.
 
-For provider zero data retention, enable ZDR in [Groq Data Controls](https://console.groq.com/settings/data-controls) for the organization that owns the key. Set `AI_PROVIDER=groq-zdr`, `GROQ_ZDR_CONFIRMED=true`, and `GROQ_API_KEY` in the backend environment, then set `VITE_ANALYSIS_PROVIDER=groq-zdr` in the frontend environment. The confirmation variable attests to the Groq setting. This mode sends inference requests exclusively to Groq. Saved projects and analysis results remain in Firestore.
-
-Start the frontend in a third terminal:
+### Terminal 3 · Browser workspace
 
 ```sh
 cd frontend
 test -f .env.local || cp .env.example .env.local
-npm run dev
+VITE_SCRIPTED_ANALYSIS=true VITE_CLIENT_LINKS_ENABLED=true npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
 ```
 
-Open [the local Vite app](http://127.0.0.1:5173/) or [the API documentation](http://127.0.0.1:8000/docs). The example environment points to the local Firebase emulators. See the [local runbook](docs/phase-2-local.md#run-all-three-services) for emulator behavior and troubleshooting.
+Open **[http://127.0.0.1:5173/](http://127.0.0.1:5173/)** and paste this as a new request to exercise the scripted workflow:
 
-## Tests and deployment
+> Build a vendor directory. Deliver an accessible vendor listing. Include a contact page. Build a vendor profile with a Photo gallery. Vendor profile depends on Vendor directory.
 
-Run the integration suite from the repository root:
+Save it, start analysis, approve the brief, and generate the graph and SRS. The sample should show a prerequisite from Vendor directory to Vendor profile. To browse a finished example without starting an analysis, open the [local read-only demo](http://127.0.0.1:5173/demo/market).
+
+### Use Groq for your own requests
+
+To run live inference instead of the test model, enable Zero Data Retention (ZDR) in [Groq Data Controls](https://console.groq.com/settings/data-controls) for the organization that owns your key. Create `backend/.env` with these server settings. Keep this file out of Git.
+
+```sh
+AI_PROVIDER=groq-zdr
+GROQ_ZDR_CONFIRMED=true
+GROQ_API_KEY=your_groq_key
+```
+
+Stop the test API in Terminal 2 and, from `backend/`, start the regular API with the local defaults and your overrides:
+
+```sh
+set -a
+. ./.env.example
+. ./.env
+set +a
+.venv/bin/python -m uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000
+```
+
+In Terminal 3, restart Vite from `frontend/` with the matching provider label:
+
+```sh
+VITE_ANALYSIS_PROVIDER=groq-zdr VITE_CLIENT_LINKS_ENABLED=true npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
+```
+
+The ZDR profile sends inference requests to Groq only. The ZDR setting applies to the AI provider. BriefReady still stores saved project data in Firestore, or in the Firestore emulator during local development. Locally generated client links point to the local server. For a link that another device can open, use the hosted workspace.
+
+## Architecture and deployment
+
+- **Vercel** serves the [workspace](https://briefready-workspace-five.vercel.app/) and the separate [client review page](https://briefready-client-brown.vercel.app/client). The client review page opens a form when reached through a generated link.
+- **Render** runs the Python/FastAPI API. The frontends proxy their API requests to it. Server credentials and inference keys stay on Render.
+- **Firebase Authentication** creates anonymous sessions for the hosted workspace. **Cloud Firestore** persists projects, analyses, responses, version snapshots, approvals and generated artifacts. The API enforces sharing and access rules.
+- **LangGraph** runs four stages in order. Extractor finds supported requirements, Skeptic checks contradictions and ambiguity, Gap Finder asks about missing decisions, and Recommendation proposes options. Pydantic and source-evidence checks validate outputs before they enter the workspace.
+- **React, TypeScript and Vite** power the frontend. React Router handles navigation, TanStack Query handles server state, and React Flow and Dagre render and arrange graph nodes.
+
+## Run the tests
+
+Stop any local emulators started above before running the integration script. It starts its own Auth and Firestore emulators and runs backend tests and Chromium workflows against the scripted model. Run this from the repository root:
 
 ```sh
 (cd frontend && npx playwright install chromium)
 bash scripts/check-integration.sh
 ```
 
-The script starts Firebase Auth and Firestore emulators, runs backend tests, and exercises the browser workflow in Chromium with scripted analysis results. The integration suite requires no hosted inference keys. GitHub Actions runs it on pushes to `main` and on pull requests.
-
-For hosting, configure the Firebase web app values and API origin in Netlify. Configure Firebase Admin credentials, allowed origins, and the chosen provider credentials in Render. Use [the release runbook](docs/phase-10-release.md) with [netlify.toml](netlify.toml), [render.yaml](render.yaml), and [the Firestore rules](firebase/firestore.rules). Keep emulator host values local.
-
-The repository also includes brief version management, a Dependency Graph, and an SRS viewer with PDF export. These are available in builds with `VITE_ROUND_3_FEATURES=true`. The public Round 2 interface focuses on intake through Project Brief approval.
-
-## Known limitations
-
-- Re-analysis can take longer because the agents make separate model calls and pass context between stages. That can increase token usage and make provider limits easier to hit. A rate limit or timeout may require a retry.
-- Unsaved intake drafts are held in the tab. Save a project before closing or refreshing the page.
-- Supporting documents currently use plain text. Convert PDF or Word notes to `.txt` before attaching them.
-- AI-generated requirements and recommendations still need client or reviewer confirmation before they become part of the agreed scope.
+The same [GitHub Integration workflow](https://github.com/Arnav-K99/Briefready/actions/workflows/integration.yml) runs on pushes to `main` and pull requests. It covers input validation, persistence, contradiction review, brief approval and restore, and graph and SRS generation. Hosted inference tests require separate opt-in and credentials.
 
 ## Repository guide
 
 | Path | Contents |
 | --- | --- |
-| [frontend/](frontend/) | React workspace, authentication UI, project views, and Playwright tests |
-| [backend/app/](backend/app/) | FastAPI routes, analysis worker, agent orchestration, and document generation |
-| [backend/tests/](backend/tests/) | API, analysis, and Firebase Emulator tests |
-| [firebase/](firebase/) | Firestore security rules |
-| [scripts/](scripts/) | Local integration runner |
-| [docs/](docs/) | [Architecture](docs/phase-0-architecture.md), implementation notes, and [release runbook](docs/phase-10-release.md) |
+| [frontend/](frontend/) | React workspace, client form, graph, document views and Playwright tests |
+| [backend/app/](backend/app/) | FastAPI routes, background analysis, agents, storage and document generation |
+| [backend/tests/](backend/tests/) | Pytest suites and the key-free scripted test model |
+| [firebase/](firebase/) | Firestore rules |
+| [scripts/check-integration.sh](scripts/check-integration.sh) | Emulator and browser integration runner |
+| [docs/](docs/) | Architecture and feature implementation notes |
