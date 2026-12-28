@@ -84,10 +84,10 @@ export async function api<T>(user: User | null, path: string, options: RequestIn
 export const publicProjects = import.meta.env.VITE_PUBLIC_PROJECTS === 'true';
 
 export const projectApi = {
-  list(user: User, after: string | null, signal: AbortSignal) {
+  list(user: User, after: string | null, signal?: AbortSignal, includeShared = publicProjects) {
     const params = new URLSearchParams();
     if (after) params.set('after', after);
-    if (publicProjects) params.set('shared', 'true');
+    if (includeShared) params.set('shared', 'true');
     return api<ProjectPage>(user, `/projects?${params}`, { signal });
   },
   get(user: User, id: string, signal: AbortSignal) {

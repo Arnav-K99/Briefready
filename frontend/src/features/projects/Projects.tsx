@@ -25,6 +25,24 @@ export function Projects() {
       await queryClient.invalidateQueries({ queryKey: ['projects', user?.uid] });
     },
   });
+  const shareExisting = useMutation({
+    mutationFn: async () => {
+      if (!user) return 0;
+      let cursor: string | null = null;
+      let count = 0;
+      do {
+        const page = await projectApi.list(user, cursor, undefined, false);
+        for (const project of page.items) {
+          if (project.shared) continue;
+          await projectApi.publish(user, project.id);
+          count++;
+        }
+        cursor = page.next_cursor;
+      } while (cursor);
+      return count;
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['projects', user?.uid] }),
+  });
   const list = useInfiniteQuery({
     queryKey: ['projects', user?.uid, 'list'],
     queryFn: ({ pageParam, signal }) => projectApi.list(user!, pageParam, signal),
@@ -38,6 +56,16 @@ export function Projects() {
       <section className="page-intro">
         <h1>Saved projects</h1>
         <p>Open a project to review its original request and supporting documents.</p>
+        {publicProjects && user && <div className="mt-3">
+          <Button variant="secondary" disabled={shareExisting.isPending || mutation.isPending} onClick={() => {
+            if (window.confirm('Share all your existing projects, including their requests and supporting documents, with anyone who opens the shared workspace?')) {
+              shareExisting.mutate();
+            }
+          }}>{shareExisting.isPending ? 'Sharing projects…' : 'Share all my projects'}</Button>
+          {shareExisting.isSuccess && <p role="status">{shareExisting.data
+            ? `${shareExisting.data} project(s) shared.` : 'All your projects are already shared.'}</p>}
+          {shareExisting.isError && <p role="alert" className="field-error">{shareExisting.error.message} You can retry to share the remaining projects.</p>}
+        </div>}
       </section>
       {list.isPending && <p role="status">Loading saved projects…</p>}
       {list.isError && !list.data && <div className="surface p-5">
