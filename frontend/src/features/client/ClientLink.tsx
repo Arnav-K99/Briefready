@@ -8,7 +8,7 @@ import type { WorkspaceUser } from '../../api/workspace';
 import { ActionButton, Button } from '../../components/Button';
 import { AcceptButton } from '../../components/AcceptButton';
 import { CopyButton } from '../../components/CopyButton';
-import { analysisProviderName, groqZdr, zdrNotice } from '../../api/analysis';
+import { analysisProviderName } from '../../api/analysis';
 
 const calendarDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'full' });
 const calendarMonth = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' });
@@ -300,10 +300,7 @@ export function ClientLink() {
                 </details>}
             </aside>
           </div>
-          {<>
-            <p id="client-submit-processing" className="text-muted">Submitting sends your responses to {analysisProviderName} for re-analysis.</p>
-            {groqZdr && <p>{zdrNotice}</p>}
-          </>}
+          <p id="client-submit-processing" className="text-muted">Submitting sends your responses to {analysisProviderName} for re-analysis.</p>
           {save.isError && <p role="alert">{save.error.message}</p>}
           <div className="client-review-footer">
             <ActionButton pending={save.isPending} pendingLabel="Sending answers…" motion="rocket" completed={save.isSuccess} type="submit" variant="primary" aria-describedby="client-submit-processing" disabled={!changed.length || save.isPending}>

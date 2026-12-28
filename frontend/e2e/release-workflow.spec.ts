@@ -6,20 +6,23 @@ test('carries a new project through clarification, approval, export and version 
   const request = 'Build a vendor directory. Deliver an accessible vendor listing. Never build a vendor directory.';
   const answer = 'Use WCAG AA as the accessibility acceptance criterion.';
   await page.goto('/');
+  const nav = page.getByRole('navigation', { name: 'Project workflow' });
+  const graph = nav.getByRole('link', { name: 'Dependency Graph', exact: true });
+  const srs = nav.getByRole('link', { name: 'SRS', exact: true });
+  await expect(graph).toHaveAttribute('href', '/projects?view=dependencies');
+  await expect(srs).toHaveAttribute('href', '/projects?view=srs');
+  await expect(nav.getByRole('link', { name: /^(SRS|Dependency Graph)$/ })).toHaveText(['SRS', 'Dependency Graph']);
   await page.getByRole('textbox', { name: 'Client’s project request' }).fill(request);
   await page.getByRole('button', { name: 'Review request' }).click();
   await expect(page.getByText(request, { exact: true })).toBeVisible();
   await page.getByLabel('Project name').fill('Market release walkthrough');
   await page.getByRole('button', { name: 'Save project' }).click();
 
-  const nav = page.getByRole('navigation', { name: 'Project workflow' });
-  const graph = nav.getByRole('link', { name: 'Dependency Graph', exact: true });
-  const srs = nav.getByRole('link', { name: 'SRS', exact: true });
   await page.getByRole('checkbox', { name: /Send the client/ }).check();
   await page.getByRole('button', { name: 'Start analysis' }).click();
   await expect(page.getByRole('heading', { name: 'Clarification required' })).toBeVisible();
-  await expect(graph).toHaveCount(0);
-  await expect(srs).toHaveCount(0);
+  await expect(graph).toBeVisible();
+  await expect(srs).toBeVisible();
 
   const clarification = page.getByRole('textbox', { name: 'Client’s clarification' });
   await clarification.fill('We’re not sure yet.');
@@ -42,8 +45,9 @@ test('carries a new project through clarification, approval, export and version 
   await page.getByRole('link', { name: 'Project Brief', exact: true }).click();
   await page.getByRole('button', { name: 'Generate project brief' }).click();
   await expect(page.getByText('Project Brief · Version 1 · Draft')).toBeVisible();
-  await expect(srs).toHaveCount(0);
+  await expect(srs).toBeVisible();
   await page.getByRole('button', { name: 'Approve project brief' }).click();
+  await expect(page.getByRole('heading', { name: 'Brief approved' })).toBeVisible();
   await graph.click();
   await page.getByRole('button', { name: 'Generate dependency graph' }).click();
   await expect(page.getByRole('region', { name: 'Interactive dependency graph' })).toBeVisible();
@@ -63,8 +67,8 @@ test('carries a new project through clarification, approval, export and version 
   await page.keyboard.insertText('Review copy before release.');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByText('Project Brief · Version 2 · Draft')).toBeVisible();
-  await expect(graph).toHaveCount(0);
-  await expect(srs).toHaveCount(0);
+  await expect(graph).toBeVisible();
+  await expect(srs).toBeVisible();
   await page.getByRole('button', { name: 'Previous versions' }).click();
   const history = page.getByRole('dialog', { name: 'Previous versions' });
   await history.getByRole('button', { name: /^Version 1/ }).click();

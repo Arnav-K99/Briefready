@@ -808,7 +808,11 @@ body:has(.graph-fullscreen[open]) { overflow: hidden; }
 }
 .client-review-footer { display: flex; align-items: center; gap: 12px; }
 .client-review-footer { flex-wrap: wrap; border-top: 1px solid var(--divider); padding-block-start: 12px; }
-.client-review-footer span { color: var(--text-secondary); }
+.client-review-footer > [role="status"] { color: var(--text-secondary); }
+.client-review-footer .button[data-action-state="idle"]:disabled {
+  opacity: 1; cursor: not-allowed;
+  background: var(--linen); border-color: var(--divider); color: var(--text-secondary);
+}
 .client-progress h2 { font-size: 1rem; }
 .client-progress progress { width: 100%; height: 8px; accent-color: var(--action); }
 .client-question-nav ol { display: grid; gap: 3px; margin-block-start: 10px; }

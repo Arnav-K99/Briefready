@@ -19,7 +19,7 @@ for (const width of [390, 1440]) {
     const url = page.url();
     await page.goto(`${url}?view=dependencies`);
     await expect(page.getByText('Approve the current Project Brief to unlock its Dependency Graph.')).toBeVisible();
-    await expect(dependencyLink).toHaveCount(0);
+    await expect(dependencyLink).toBeVisible();
     await nav.getByRole('link', { name: 'Specification', exact: true }).click();
     await page.getByRole('checkbox', { name: /Send the client/ }).check();
     await page.getByRole('button', { name: 'Start analysis' }).click();
@@ -27,9 +27,9 @@ for (const width of [390, 1440]) {
     await nav.getByRole('link', { name: 'Project brief', exact: true }).click();
     await page.getByRole('button', { name: 'Generate project brief' }).click();
     await expect(page.getByText('Project Brief · Version 1 · Draft')).toBeVisible();
-    await expect(dependencyLink).toHaveCount(0);
-    await page.getByRole('button', { name: 'Approve project brief' }).click();
     await expect(dependencyLink).toBeVisible();
+    await page.getByRole('button', { name: 'Approve project brief' }).click();
+    await expect(page.getByRole('heading', { name: 'Brief approved' })).toBeVisible();
     await dependencyLink.click();
     await page.getByRole('button', { name: 'Generate dependency graph' }).click();
 
@@ -78,7 +78,7 @@ for (const width of [390, 1440]) {
     await page.getByRole('checkbox', { name: /Send the request and client update/ }).check();
     await page.getByRole('button', { name: 'Submit client update' }).click();
     await expect(page).not.toHaveURL(/view=brief/);
-    await expect(dependencyLink).toHaveCount(0);
+    await expect(dependencyLink).toBeVisible();
     await page.goto(`${url}?view=dependencies`);
     await expect(page.getByText('Approve the current Project Brief to unlock its Dependency Graph.')).toBeVisible();
     await expect(canvas).toHaveCount(0);

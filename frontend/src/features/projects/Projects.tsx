@@ -2,7 +2,7 @@ import { WorkspaceLoading } from '../../components/WorkspaceLoading';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowDownUp, ArrowRight, CalendarDays, ChevronDown, FolderOpen, MoreHorizontal, Plus, Search, X } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { projectApi, publicProjects } from '../../api/projects';
 import { Button } from '../../components/Button';
 import { SourcePreview } from '../intake/SourcePreview';
@@ -16,6 +16,9 @@ const titleOrder = new Intl.Collator(undefined, { sensitivity: 'base', numeric: 
 
 export function Projects() {
   const { user } = useAuth();
+  const [params] = useSearchParams();
+  const view = params.get('view');
+  const destination = view === 'dependencies' ? 'Dependency Graph' : view === 'srs' ? 'SRS' : null;
   const queryClient = useQueryClient();
   const [action, setAction] = useState<{ id: string; kind: 'rename' | 'delete' | 'publish' } | null>(null);
   const [title, setTitle] = useState('');
@@ -85,7 +88,7 @@ export function Projects() {
       <header className="page-intro saved-projects-heading">
         <div>
           <h1>Saved projects</h1>
-          <p>Find and manage projects in your workspace.</p>
+          <p>{destination ? `Choose a project to open its ${destination}.` : 'Find and manage projects in your workspace.'}</p>
         </div>
         <Link className="button button--primary" to="/"><Plus size={17} aria-hidden="true" />New project</Link>
       </header>
@@ -143,7 +146,7 @@ export function Projects() {
             <li key={project.id} className="project-list-item">
               <div className="project-row">
                 <span className="project-number">{index + 1}.</span>
-              <Link to={`/projects/${project.id}`}>
+              <Link to={`/projects/${project.id}${destination ? `?view=${view}` : ''}`}>
                 <span className="saved-projects-name">
                   <span className="saved-projects-icon"><FolderOpen size={18} aria-hidden="true" /></span>
                   <span>

@@ -20,7 +20,7 @@ for (const width of [390, 1440]) {
     const url = page.url();
     await page.goto(`${url}?view=srs`);
     await expect(page.getByText('Approve the current Project Brief to unlock its SRS.')).toBeVisible();
-    await expect(srsLink).toHaveCount(0);
+    await expect(srsLink).toBeVisible();
     await nav.getByRole('link', { name: 'Specification', exact: true }).click();
     await page.getByRole('checkbox', { name: /Send the client/ }).check();
     await page.getByRole('button', { name: 'Start analysis' }).click();
@@ -28,7 +28,7 @@ for (const width of [390, 1440]) {
     await nav.getByRole('link', { name: 'Project brief', exact: true }).click();
     await page.getByRole('button', { name: 'Generate project brief' }).click();
     await page.getByRole('button', { name: 'Approve project brief' }).click();
-    await expect(srsLink).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Brief approved' })).toBeVisible();
     await srsLink.click();
     await page.getByRole('button', { name: 'Generate SRS' }).click();
     const article = page.getByRole('article', { name: 'Software Requirements Specification' });
@@ -55,7 +55,7 @@ for (const width of [390, 1440]) {
     await page.getByRole('checkbox', { name: /Send the request and client update/ }).check();
     await page.getByRole('button', { name: 'Submit client update' }).click();
     await expect(page).not.toHaveURL(/view=brief/);
-    await expect(srsLink).toHaveCount(0);
+    await expect(srsLink).toBeVisible();
     await page.goto(`${url}?view=srs`);
     await expect(page.getByText('Approve the current Project Brief to unlock its SRS.')).toBeVisible();
   });

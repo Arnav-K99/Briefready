@@ -7,8 +7,6 @@ import { useAuth } from '../features/auth/AuthProvider';
 import { showRound3Features } from './roundFeatures';
 import { demoLink, demoPath, demoStages } from '../features/demo/market';
 import { useDraft } from '../features/intake/draft';
-import { isBriefApproved } from '../api/briefs';
-import { useBrief } from '../features/brief/useBrief';
 import { HowItWorks } from '../features/walkthrough/HowItWorks';
 
 const projectStages = [
@@ -32,7 +30,6 @@ export function WorkspaceLayout() {
   const demoStage = demoStages.find(({ id }) => id === stage && search) ?? demoStages[0];
   const pageKey = inDemo ? demoLink(demoStage.id) : savedProjectId ? `${pathname}:${stage}` : pathname;
   const { user } = useAuth();
-  const { data: brief } = useBrief(user, showRound3Features ? savedProjectId : undefined);
   const { data: savedProject } = useQuery<Project>({
     queryKey: ['projects', user?.uid, savedProjectId],
     enabled: false,
@@ -87,7 +84,9 @@ export function WorkspaceLayout() {
         <nav aria-label="Project workflow" className="workflow">
           <NavLink to="/" end className="nav-item"><Plus aria-hidden="true" />New project</NavLink>
           {!inDemo && hasRequest && <NavLink to="/review" className="nav-item"><FolderOpen aria-hidden="true" />Request review</NavLink>}
-          <NavLink to="/projects" end className="nav-item"><FileText aria-hidden="true" />Saved projects</NavLink>
+          <Link to="/projects" aria-current={pathname === '/projects' && stage !== 'srs' && stage !== 'dependencies' ? 'page' : undefined} className="nav-item">
+            <FileText aria-hidden="true" />Saved projects
+          </Link>
           {inDemo && demoStages.map(({ id, title }) => (
             <Link key={id} to={demoLink(id)} aria-current={demoStage.id === id ? 'page' : undefined} className="nav-item">
               <FileText aria-hidden="true" />{title}
@@ -100,15 +99,17 @@ export function WorkspaceLayout() {
                 <Icon aria-hidden="true" />{title}
               </Link>
             ))}
-            {showRound3Features && isBriefApproved(brief) && <>
-              <Link to={`${pathname}?view=dependencies`} aria-current={stage === 'dependencies' ? 'page' : undefined} className="nav-item">
-                <GitFork aria-hidden="true" />Dependency Graph
-              </Link>
-              <Link to={`${pathname}?view=srs`} aria-current={stage === 'srs' ? 'page' : undefined} className="nav-item">
-                <ClipboardList aria-hidden="true" />SRS
-              </Link>
-            </>}
           </div>}
+          {showRound3Features && !inDemo && <>
+            <Link to={`${savedProjectId ? pathname : '/projects'}?view=srs`}
+              aria-current={stage === 'srs' ? 'page' : undefined} className="nav-item">
+              <ClipboardList aria-hidden="true" />SRS
+            </Link>
+            <Link to={`${savedProjectId ? pathname : '/projects'}?view=dependencies`}
+              aria-current={stage === 'dependencies' ? 'page' : undefined} className="nav-item">
+              <GitFork aria-hidden="true" />Dependency Graph
+            </Link>
+          </>}
         </nav>
         <div className="sidebar-footer">
           <HowItWorks />
