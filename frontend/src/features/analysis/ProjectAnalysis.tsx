@@ -28,7 +28,7 @@ export function ProjectAnalysis({ project, user }: { project: Project; user: Use
   const [search] = useSearchParams();
   const view = search.get('view');
   const navigate = useNavigate();
-  const observedRun = useRef<string>(null);
+  const observedRun = useRef<{ id: string; view: string | null }>(null);
   const brief = useBrief(user, showRound3Features ? project.id : undefined);
   const key = ['projects', user.uid, project.id, 'analysis'] as const;
   const lastSubmit = useRef<{ fingerprint: string; key: string }>(null);
@@ -50,11 +50,12 @@ export function ProjectAnalysis({ project, user }: { project: Project; user: Use
   const previousResult = savedInputs?.previous ?? parentRun.data?.result;
   const runStatus = latest.data?.status;
   useEffect(() => {
-    if (runStatus === 'queued' || runStatus === 'analysis_running') {
-      observedRun.current = runId ?? null;
-    } else if (runId && observedRun.current === runId) {
+    const started = observedRun.current;
+    if (runId && (runStatus === 'queued' || runStatus === 'analysis_running')) {
+      if (started?.id !== runId) observedRun.current = { id: runId, view };
+    } else if (runId && started?.id === runId) {
       observedRun.current = null;
-      if (runStatus === 'analysis_completed' && (view === 'questions' || view === 'responses')) {
+      if (runStatus === 'analysis_completed' && started.view === view && (view === 'questions' || view === 'responses')) {
         void navigate({ search: '' }, { replace: true });
       }
     }
