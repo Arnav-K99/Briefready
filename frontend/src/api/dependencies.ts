@@ -28,6 +28,7 @@ export interface DependencyGraph {
   brief_version: number;
   run_id: string;
   generated_at: string;
+  format_version?: number;
   nodes: GraphNode[];
   edges: GraphEdge[];
 }

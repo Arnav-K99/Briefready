@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 
 from google.cloud import firestore
 
-from app.dependencies.graph import DependencyGraph, build_graph
+from app.dependencies.graph import GRAPH_FORMAT, DependencyGraph, build_graph
 from app.repositories.briefs import BriefConflict, BriefStore
 
 
@@ -22,7 +22,7 @@ class DependencyGraphStore:
             saved = ref.get(transaction=transaction).to_dict()
             if saved:
                 graph = DependencyGraph.model_validate_json(saved["graph_json"])
-                if graph.run_id == brief["run_id"]:
+                if graph.run_id == brief["run_id"] and (graph.format_version == GRAPH_FORMAT or not generate):
                     return graph
             if not generate:
                 return None

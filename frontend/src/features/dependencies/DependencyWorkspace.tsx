@@ -26,6 +26,7 @@ export default function DependencyWorkspace({ project, user, brief, refresh }: {
   const narrow = useSyncExternalStore(subscribe, () => window.matchMedia(compact).matches);
   const key = ['projects', user.uid, project.id, 'dependency', brief.version, brief.run_id] as const;
   const graph = useQuery({ queryKey: key, queryFn: ({ signal }) => dependencyApi.get(user, project.id, signal) });
+  const needsUpdate = graph.data && (graph.data.format_version ?? 1) < 2;
   const generate = useMutation({
     mutationFn: () => dependencyApi.generate(user, project.id),
     onSuccess: async (saved) => {
@@ -38,7 +39,7 @@ export default function DependencyWorkspace({ project, user, brief, refresh }: {
       queryClient.setQueryData(key, saved);
     },
   });
-  useGenerationIntent('dependencies', graph.isSuccess, Boolean(graph.data), generate.mutate);
+  useGenerationIntent('dependencies', graph.isSuccess, Boolean(graph.data && !needsUpdate), generate.mutate);
 
   if (graph.isPending) return <WorkspaceLoading label="Loading dependency graph…" />;
   if (graph.isError || (graph.data && (graph.data.brief_version !== brief.version || graph.data.run_id !== brief.run_id))) {
@@ -49,10 +50,15 @@ export default function DependencyWorkspace({ project, user, brief, refresh }: {
     <section className="dependency-workspace" aria-labelledby="dependency-title">
       <div className="spec-heading dependency-heading">
         <div><h2 id="dependency-title">Dependency Graph</h2><p>Approved Project Brief · Version {brief.version}</p></div>
-        {graph.data && <Button onClick={() => window.print()}><Printer size={16} aria-hidden="true" />Print graph</Button>}
+        {graph.data && <div className="spec-actions">
+          {needsUpdate && <ActionButton pending={generate.isPending} pendingLabel="Updating…" motion="generate"
+            onClick={() => generate.mutate()}>Update graph</ActionButton>}
+          <Button onClick={() => window.print()}><Printer size={16} aria-hidden="true" />Print graph</Button>
+        </div>}
       </div>
+      {graph.data && generate.isError && <p role="alert" className="field-error">{generate.error.message}</p>}
       {graph.data ? (
-        <GraphView key={`${graph.data.brief_version}:${narrow}`} graph={graph.data} project={project} narrow={narrow} />
+        <GraphView key={`${graph.data.brief_version}:${graph.data.format_version}:${narrow}`} graph={graph.data} project={project} narrow={narrow} />
       ) : (
         <section className="surface spec-panel">
           <p>Map the confirmed requirements, their sub-features and explicit dependencies.</p>

@@ -56,3 +56,17 @@ def test_no_edge_to_an_unclear_or_ambiguous_target():
     assert graph(dependent, unclear).edges == []
     assert graph(dependent, requirement("RQ-D", "Directory", "Build Directory."),
                  requirement("RQ-E", "directory", "List Directory.")).edges == []
+
+
+def test_graph_includes_each_confirmed_item_from_a_legacy_page_list():
+    home = Feature(title="Home", evidence=Quote(source_id="document-1", quote="Include the Home page."))
+    pages = requirement("RQ-PAGES", "Required pages",
+                        "Primary pages: Home, Product Listing, Cart, and Account (optional).", sub_features=[home])
+    result = graph(pages, requirement("RQ-LATER", "Wish list", "Maybe add a wish list.", status="unclear"))
+
+    assert [node.title for node in result.nodes] == ["Required pages", "Home", "Product Listing", "Cart"]
+    assert [(edge.source, edge.target, edge.kind) for edge in result.edges] == [
+        ("RQ-PAGES", node.id, "contains") for node in result.nodes[1:]
+    ]
+    assert result.edges[0].evidence == home.evidence
+    assert all(edge.evidence == pages.evidence for edge in result.edges[1:])

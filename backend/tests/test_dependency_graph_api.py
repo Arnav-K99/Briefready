@@ -1,3 +1,4 @@
+import json
 from datetime import timedelta
 
 from fastapi.testclient import TestClient
@@ -39,6 +40,14 @@ def test_graph_is_private_idempotent_and_bound_to_current_approval(monkeypatch):
         graph = generated.json()
         assert generate().json() == graph
         assert client.get(path, headers=owner).json() == graph
+        legacy = {**graph, "nodes": [], "edges": []}
+        legacy.pop("format_version")
+        store = (client.app.state.db.collection("dependency_graphs").document(project_id)
+                 .collection("versions").document("00000001"))
+        store.set({"graph_json": json.dumps(legacy)})
+        assert client.get(path, headers=owner).json()["format_version"] == 1
+        graph = generate().json()
+        assert graph["format_version"] == 2
         assert graph["brief_version"] == 1 and graph["run_id"] == run["id"]
         assert {edge["kind"] for edge in graph["edges"]} == {"contains", "prerequisite"}
         assert set(node["title"] for node in graph["nodes"]) == {"Contact page", "Vendor directory", "Vendor profile", "Photo gallery"}

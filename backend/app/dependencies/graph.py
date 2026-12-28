@@ -4,8 +4,11 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from app.ai.models import Analysis, Quote
+from app.ai.models import Analysis, Feature, Quote, Requirement
 from app.ai.validation import stable_id
+
+
+GRAPH_FORMAT = 2
 
 
 class GraphNode(BaseModel):
@@ -30,6 +33,7 @@ class DependencyGraph(BaseModel):
     brief_version: int
     run_id: str
     generated_at: datetime
+    format_version: int = 1
     nodes: list[GraphNode]
     edges: list[GraphEdge]
 
@@ -50,6 +54,21 @@ def _edge(source: GraphNode, target: GraphNode, kind, evidence: Quote) -> GraphE
                      target=target.id, kind=kind, evidence=evidence)
 
 
+def _confirmed_features(item: Requirement) -> list[Feature]:
+    candidates = list(item.sub_features)
+    if item.kind in {"functional", "page"}:
+        # Older analyses can store an enumerated feature list in the confirmed description.
+        prefix, separator, tail = item.description.partition(":")
+        listing = (tail if separator else prefix).strip().removesuffix(".")
+        names = [part.strip() for part in re.split(r",\s*(?:and\s+)?", listing, flags=re.IGNORECASE)]
+        if (len(names) >= 3 and not re.search(r"[.!?:;\n]", listing)
+                and all(0 < len(name) <= 160 and len(name.split()) <= 6 for name in names)):
+            existing = {_name(feature.title) for feature in candidates}
+            candidates.extend(Feature(title=name, evidence=item.evidence)
+                              for name in names if _name(name) not in existing)
+    return [feature for feature in candidates if not re.search(r"\(optional\)", feature.title, re.IGNORECASE)]
+
+
 def build_graph(analysis: Analysis, *, project_id: str, title: str, version: int,
                 run_id: str, generated_at: datetime) -> DependencyGraph:
     nodes: dict[str, GraphNode] = {}
@@ -60,7 +79,7 @@ def build_graph(analysis: Analysis, *, project_id: str, title: str, version: int
         parent = GraphNode(id=item.id, requirement_id=item.id, title=item.title,
                            kind="requirement", evidence=item.evidence)
         nodes[parent.id] = parent
-        for feature in item.sub_features:
+        for feature in _confirmed_features(item):
             child_id = stable_id("SUB", item.id, _name(feature.title))
             child = GraphNode(id=child_id, requirement_id=item.id, title=feature.title,
                               kind="sub_feature", evidence=feature.evidence)
@@ -90,4 +109,4 @@ def build_graph(analysis: Analysis, *, project_id: str, title: str, version: int
             edges.setdefault(edge.id, edge)
 
     return DependencyGraph(project_id=project_id, title=title, brief_version=version, run_id=run_id,
-                           generated_at=generated_at, nodes=list(nodes.values()), edges=list(edges.values()))
+                           generated_at=generated_at, format_version=GRAPH_FORMAT, nodes=list(nodes.values()), edges=list(edges.values()))

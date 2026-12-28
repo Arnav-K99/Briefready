@@ -373,9 +373,12 @@
 }
 
 @layer components {
-  .dependency-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
+  .dependency-grid {
+    --graph-height: clamp(340px, 58vh, 650px);
+    display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start;
+  }
   .graph-canvas {
-    height: clamp(370px, 63vh, 650px);
+    height: var(--graph-height);
     overflow: hidden;
     background: var(--field-surface);
     --xy-controls-button-background-color-default: var(--surface);
@@ -391,25 +394,79 @@
   .dependency-node span, .dependency-node code { color: var(--text-muted); font-size: 11px; }
   .dependency-node strong { font: 700 14px/1.2 var(--font-interface); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   .dependency-node .react-flow__handle { pointer-events: none; width: 4px; height: 4px; background: var(--moss); border: 0; }
-  .graph-canvas .dependency-edge--contains .react-flow__edge-path { stroke: var(--moss); stroke-dasharray: 4 3; }
-  .graph-canvas .dependency-edge--prerequisite .react-flow__edge-path { stroke: var(--accent); stroke-width: 1.5; }
+  .graph-canvas .dependency-node--scope { background: var(--action); color: var(--action-text); }
+  .graph-canvas .dependency-node--scope span { color: inherit; }
+  .graph-map { min-width: 0; overflow: hidden; }
+  .graph-toolbar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 8px 14px; padding: 12px 14px; border-bottom: 1px solid var(--divider);
+  }
+  .graph-view-status { display: grid; min-width: 0; gap: 2px; overflow-wrap: anywhere; }
+  .graph-view-status span { font-size: .8rem; color: var(--text-muted); }
+  .graph-view-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+  .graph-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 10px 14px; border-top: 1px solid var(--divider); font-size: .8rem; }
+  .graph-canvas .dependency-node--focused { border-color: var(--action); box-shadow: 0 0 0 2px var(--action); }
+  .graph-canvas .dependency-node--context { opacity: .53; }
+  .graph-canvas .dependency-edge--context { opacity: .3; }
+  .graph-canvas .react-flow__minimap { background: var(--surface); border: 1px solid var(--divider); border-radius: var(--control-radius); }
+  .graph-canvas .react-flow__minimap svg { display: block; width: 144px; height: 96px; }
+  .graph-sidebar { display: flex; min-width: 0; flex-direction: column; max-height: 440px; overflow: hidden; }
+  .graph-panel-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 8px; border-bottom: 1px solid var(--divider); }
+  .graph-panel-controls button { min-height: 42px; border-radius: var(--control-radius); color: var(--text-secondary); font-weight: 650; }
+  .graph-panel-controls button:is(:hover, [aria-pressed="true"]) { background: var(--action-soft); color: var(--action); }
+  .graph-search {
+    display: flex; align-items: center; gap: 8px; margin: 12px 12px 4px; padding-inline: 10px;
+    border: 1px solid var(--divider); border-radius: var(--control-radius); color: var(--text-muted);
+  }
+  .graph-search input { width: 100%; min-width: 0; min-height: 42px; color: var(--text-main); background: transparent; font-size: .875rem; }
+  .graph-search:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+  .graph-search input:focus-visible { outline: none; }
+  .graph-panel-content { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 10px 12px 14px; }
+  .graph-legend li { display: flex; gap: 7px; align-items: center; }
+  .graph-legend-line { width: 22px; border-top: 2px dotted var(--text-muted); }
+  .graph-legend-line--contains { border-top: 2px dashed var(--moss); }
+  .graph-legend-line--prerequisite { border-top: 3px solid var(--accent); }
   .graph-details { overflow-wrap: anywhere; }
   .graph-details h3 { margin-bottom: 10px; }
   .graph-id { margin-block: 5px 8px; font-size: 12px; color: var(--text-muted); }
   .graph-relations { display: grid; gap: 9px; margin-top: 8px; }
+  .graph-feature-list { display: grid; gap: 2px; }
+  .graph-feature-list button { width: 100%; text-align: start; min-height: 36px; overflow-wrap: anywhere; padding: 8px; border-radius: var(--control-radius); }
+  .graph-feature-list button:is(:hover, [aria-pressed="true"]) { background: var(--action-soft); }
   .graph-relations li > p { margin-bottom: 3px; }
   .dependency-print { display: none; }
+}
+
+.graph-fullscreen {
+  inset: 0; width: 100vw; max-width: none; height: 100dvh; max-height: none;
+  margin: 0; padding: 0; border: 0; background: var(--surface); color: var(--text-main);
+}
+.graph-fullscreen-content { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100%; }
+.graph-fullscreen .graph-toolbar { padding: 12px clamp(14px, 4vw, 40px); }
+.graph-fullscreen h2 { font: 700 clamp(1.25rem, 2.4vw, 1.8rem)/1.2 var(--font-editorial); }
+.graph-fullscreen .graph-canvas { height: 100%; min-height: 0; }
+body:has(.graph-fullscreen[open]) { overflow: hidden; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .graph-fullscreen[open] .graph-fullscreen-content {
+    animation: graph-map-enter 220ms cubic-bezier(.2, .75, .25, 1) both;
+  }
+}
+@keyframes graph-map-enter {
+  from { opacity: 0; transform: translateY(10px) scale(.985); }
+  to { opacity: 1; transform: none; }
 }
 
 .graph-canvas .react-flow__controls-button { width: 44px; height: 44px; }
 
 @media (min-width: 1100px) {
-  .dependency-grid { grid-template-columns: minmax(0, 3fr) minmax(230px, 1fr); }
+  .dependency-grid { grid-template-columns: minmax(0, 1fr) clamp(240px, 22%, 310px); }
+  .graph-sidebar { height: calc(var(--graph-height) + 113px); max-height: none; }
 }
 
 @media print {
   body:has(.dependency-print) .workspace { display: block; min-height: 0; }
-  body:has(.dependency-print) :is(.sidebar, .topbar, .skip-link, .page-intro, .review-footer, .dependency-heading, .dependency-grid, .firebase-emulator-warning) { display: none !important; }
+  body:has(.dependency-print) :is(.sidebar, .topbar, .skip-link, .page-intro, .review-footer, .dependency-heading, .dependency-grid, .graph-fullscreen, .firebase-emulator-warning) { display: none !important; }
   body:has(.dependency-print) .page { margin: 0; padding: 0; width: auto; }
   .dependency-print { display: block; font: 11pt/1.45 var(--font-interface); color: black; }
   .dependency-print h1 { font-size: 23pt; }
