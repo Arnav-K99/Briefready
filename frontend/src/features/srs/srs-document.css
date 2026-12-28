@@ -1,0 +1,43 @@
+.srs-cover .srs-project-title {
+  font-size: clamp(1.35rem, 2.3vw, 2rem);
+  color: var(--text-main);
+}
+.srs-front-matter { margin-block: 20px 26px; }
+.srs-toc { margin-top: 10px; }
+.srs-toc ol { margin: 4px 0 8px 1rem; }
+.srs-toc a { display: inline-block; padding-block: 3px; color: var(--action); }
+.srs-toc a:hover { text-decoration: underline; }
+.srs-section-intro { margin-bottom: 14px; color: var(--text-secondary); }
+.srs-entry-block, .srs-model-block { margin-block: 9px; }
+.srs-entry :is(h5,th) { font-weight: 700; }
+.srs-entry-block :is(ol,ul), .srs-model-block ul { padding-inline-start: 1.5em; margin-block: 3px; }
+.srs-entry-block ol { list-style: decimal; }
+.srs-entry-block ul, .srs-model-block ul { list-style: disc; }
+.srs-model-block { border-inline-start: 2px solid var(--divider); padding-inline-start: 12px; }
+.srs-revision { margin-top: 10px; width: 100%; border-collapse: collapse; text-align: start; }
+.srs-revision :is(th,td) { padding: 8px; border: 1px solid var(--divider); text-align: start; }
+
+@media print {
+  @page srs-sheet {
+    size: A4;
+    margin: 18mm 18mm 19mm;
+    @bottom-right { content: "Page " counter(page); font: 9pt system-ui; color: #333; }
+    @top-left { content: "Software Requirements Specification"; font: 9pt system-ui; color: #333; }
+  }
+
+  .srs-document[data-expanded='true'] { page: srs-sheet; color: #181818; }
+  .srs-document[data-expanded='true'] .brief-doc-header { display: none; }
+  .srs-document[data-expanded='true'] .srs-cover { padding-top: 48mm; margin: 0; }
+  .srs-cover h2 { font-size: 27pt; }
+  .srs-document[data-expanded='true'] .srs-sheet { break-before: page; margin: 0; }
+  .srs-document[data-expanded='true'] :is(h3,h4,h5) { color: #181818; break-after: avoid; }
+  .srs-document[data-expanded='true'] h3 { font-size: 17pt; }
+  .srs-document[data-expanded='true'] h4 { font-size: 12pt; }
+  .srs-document[data-expanded='true'] :is(p,a,li,.srs-project-title) { color: #181818; }
+  .srs-document[data-expanded='true'] .srs-reference { font-size: 9pt; }
+  .srs-entry-block { break-inside: avoid; }
+}
+
+.srs-model-block { break-inside: avoid; }
+.srs-model-block ul { display: flex; flex-wrap: wrap; gap: 3px 8px; padding-inline-start: 0; list-style: none; }
+.srs-model-block li { border: 1px solid var(--divider); padding: 1px 6px; border-radius: 4px; }

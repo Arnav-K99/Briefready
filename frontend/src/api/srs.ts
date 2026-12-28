@@ -1,11 +1,19 @@
 import type { WorkspaceUser as User } from './workspace';
 import { api } from './projects';
 
+export type SrsBlock = {
+  label: string;
+  text: string | null;
+  items: string[];
+  ordered: boolean;
+};
+
 export type SrsEntry = {
   id: string;
   title: string;
   text: string | null;
   reference_ids: string[];
+  blocks?: SrsBlock[];
 };
 
 export type SrsDocument = {
@@ -14,7 +22,8 @@ export type SrsDocument = {
   brief_version: number;
   run_id: string;
   generated_at: string;
-  sections: { id: string; title: string; entries: SrsEntry[] }[];
+  format_version?: number;
+  sections: { id: string; title: string; summary?: string | null; entries: SrsEntry[] }[];
 };
 
 export const srsApi = {

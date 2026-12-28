@@ -12,22 +12,36 @@ import { CopyButton } from '../../components/CopyButton';
 import { isCurrentWorkspace } from '../auth/firebase';
 import { useGenerationIntent } from '../brief/useGenerationIntent';
 import { useCopy } from '../specification/copy';
+import './srs-document.css';
 
 function emptySection(id: string) {
   return id === 'unresolved' ? 'No open decisions in this analysis.' : 'No confirmed information.';
 }
 
+const sectionTitle = (title: string, index: number) => `${index + 1}. ${title}`;
+const entryTitle = (title: string, sectionIndex: number, index: number) => `${sectionIndex + 1}.${index + 1} ${title}`;
+
 function plainText(document: SrsDocument) {
   return [
     'Software Requirements Specification',
     `${document.title} · Approved Project Brief version ${document.brief_version}`,
-    ...document.sections.flatMap((section, index) => [
-      `${index + 1}. ${section.title}`,
-      ...(section.entries.length ? section.entries.map((entry) => [
-        `${entry.id} · ${entry.title}`, entry.text,
+    'Table of Contents',
+    ...document.sections.map((section, index) => sectionTitle(section.title, index)),
+    'Revision History',
+    `Approved Project Brief version ${document.brief_version} · ${document.generated_at.slice(0, 10)}`,
+    ...document.sections.flatMap((section, sectionIndex) => [
+      sectionTitle(section.title, sectionIndex),
+      section.summary,
+      ...(section.entries.length ? section.entries.map((entry, index) => [
+        entryTitle(entry.title, sectionIndex, index),
+        entry.text,
+        ...((entry.blocks ?? []).flatMap((block) => [
+          block.label, block.text, ...block.items.map((item, itemIndex) => `${block.ordered ? `${itemIndex + 1}.` : '–'} ${item}`),
+        ])),
+        entry.reference_ids.length ? `References: ${entry.reference_ids.join(', ')}` : null,
       ].filter(Boolean).join('\n')) : [emptySection(section.id)]),
     ]),
-  ].join('\n\n');
+  ].filter(Boolean).join('\n\n');
 }
 
 export default function SrsWorkspace({ project, user, brief, refresh }: {
@@ -38,7 +52,13 @@ export default function SrsWorkspace({ project, user, brief, refresh }: {
   const document = useQuery({ queryKey: key, queryFn: ({ signal }) => srsApi.get(user, project.id, signal) });
   const matching = (item: SrsDocument) => item.brief_version === brief.version && item.run_id === brief.run_id;
   const generate = useMutation({
-    mutationFn: () => srsApi.generate(user, project.id),
+    mutationFn: async () => {
+      const saved = await srsApi.generate(user, project.id);
+      if ((saved.format_version ?? 2) < 3) {
+        throw new Error('This server still generates the older SRS format. Use the preview connected to the updated backend.');
+      }
+      return saved;
+    },
     onSuccess: async (saved) => {
       await cache.cancelQueries({ queryKey: key, exact: true });
       if (!isCurrentWorkspace(user.uid)) return;
@@ -70,13 +90,17 @@ export default function SrsWorkspace({ project, user, brief, refresh }: {
       </div>
     </section>;
   }
-  return <SrsViewer current={document.data} showDependencies />;
+  return <SrsViewer current={document.data} showDependencies
+    onUpgrade={() => generate.mutate()} upgrading={generate.isPending} upgradeError={generate.error?.message} />;
 }
 
-export function SrsViewer({ current, showDependencies = false }: { current: SrsDocument; showDependencies?: boolean }) {
+export function SrsViewer({ current, showDependencies = false, onUpgrade, upgrading = false, upgradeError }: {
+  current: SrsDocument; showDependencies?: boolean; onUpgrade?: () => void; upgrading?: boolean; upgradeError?: string;
+}) {
   const { copy, message } = useCopy();
+  const expanded = (current.format_version ?? 2) >= 3;
   return <section className="brief-layout srs-layout">
-    <article className="surface brief-document srs-document action-motion-output" aria-labelledby="srs-title">
+    <article className="surface brief-document srs-document action-motion-output" aria-labelledby="srs-title" data-expanded={expanded}>
       <header className="brief-doc-header">
         <span className="brief-brand" translate="no">briefready.</span>
         <div role="group" aria-label="SRS document actions" className="spec-actions srs-document-actions brief-screen-only">
@@ -84,18 +108,57 @@ export function SrsViewer({ current, showDependencies = false }: { current: SrsD
           <Button variant="secondary" aria-label="Print / Save as PDF" title="Print / Save as PDF" onClick={() => window.print()}><Printer size={16} aria-hidden="true" /></Button>
         </div>
       </header>
-      <div className="brief-document-heading">
+      <div className={`brief-document-heading ${expanded ? 'srs-cover' : ''}`}>
         <h2 id="srs-title">Software Requirements Specification</h2>
-        <p>{current.title} · Approved Project Brief version {current.brief_version}</p>
+        <p className="srs-project-title">{current.title}</p>
+        <p>Approved Project Brief version {current.brief_version} · {current.generated_at.slice(0, 10)}</p>
         <p className="spec-copy-feedback brief-screen-only" role="status">{message}</p>
+        {!expanded && onUpgrade && <div className="brief-screen-only">
+          <ActionButton pending={upgrading} pendingLabel="Updating…" motion="generate" variant="secondary" onClick={onUpgrade}>
+            Update to detailed SRS
+          </ActionButton>
+          {upgradeError && <p role="alert" className="field-error">{upgradeError}</p>}
+        </div>}
       </div>
-      <div className="brief-content" data-project-reveal>
-        {current.sections.map((section, index) => <section className="srs-section" key={section.id} aria-labelledby={`srs-${section.id}`}>
-          <h3 id={`srs-${section.id}`}>{index + 1}. {section.title}</h3>
-          {section.entries.length ? section.entries.map((entry) => <div className="srs-entry" key={entry.id}>
-            <h4>{entry.title}</h4>
+      <div className="brief-content">
+        {expanded && <>
+          <section className="srs-front-matter srs-sheet" id="srs-contents-main">
+            <h3>Table of Contents</h3>
+            <ol className="srs-toc">
+              {current.sections.map((section, index) => <li key={section.id}>
+                <a href={`#srs-${section.id}`}>{sectionTitle(section.title, index)}</a>
+                {section.id === 'functional' && section.entries.length > 1 && <ol>
+                  {section.entries.map((entry, entryIndex) => <li key={entry.id}>
+                    <a href={`#srs-entry-${entry.id}`}>{entryTitle(entry.title, index, entryIndex)}</a>
+                  </li>)}
+                </ol>}
+              </li>)}
+            </ol>
+          </section>
+          <section className="srs-front-matter srs-sheet">
+            <h3>Revision History</h3>
+            <p>This edition documents the approved baseline shown below. Later scope decisions belong to a separate approved brief version.</p>
+            <table className="srs-revision">
+              <thead><tr><th scope="col">Baseline</th><th scope="col">Generated</th><th scope="col">Document</th></tr></thead>
+              <tbody><tr><td>Project Brief version {current.brief_version}</td><td>{current.generated_at.slice(0, 10)}</td><td>Detailed SRS</td></tr></tbody>
+            </table>
+          </section>
+        </>}
+        {current.sections.map((section, sectionIndex) => <section className="srs-section srs-sheet" key={section.id} aria-labelledby={`srs-${section.id}`}>
+          <h3 id={`srs-${section.id}`}>{sectionTitle(section.title, sectionIndex)}</h3>
+          {section.summary && <p className="srs-section-intro">{section.summary}</p>}
+          {section.entries.length ? section.entries.map((entry, index) => <div className="srs-entry" key={entry.id}>
+            <h4 id={`srs-entry-${entry.id}`}>{expanded ? entryTitle(entry.title, sectionIndex, index) : entry.title}</h4>
             {entry.text && <p>{entry.text}</p>}
-
+            {entry.blocks?.map((block, blockIndex) => {
+              const List = block.ordered ? 'ol' : 'ul';
+              return <div className={entry.id === 'analysis-model' ? 'srs-model-block' : 'srs-entry-block'} key={block.label + blockIndex}>
+                <h5>{block.label}</h5>
+                {block.text && <p>{block.text}</p>}
+                {block.items.length > 0 && <List>{block.items.map((item, itemIndex) => <li key={itemIndex}>{item}</li>)}</List>}
+              </div>;
+            })}
+            {expanded && entry.reference_ids.length > 0 && <p className="srs-reference">References · {entry.reference_ids.join(', ')}</p>}
           </div>) : <p>{emptySection(section.id)}</p>}
         </section>)}
       </div>

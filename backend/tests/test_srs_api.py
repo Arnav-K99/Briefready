@@ -1,4 +1,5 @@
 from datetime import timedelta
+import json
 
 from fastapi.testclient import TestClient
 import httpx
@@ -30,8 +31,18 @@ def test_srs_is_versioned_private_and_bound_to_the_current_approval(monkeypatch)
         assert client.post(brief_url + "/approve", headers=owner, json={"expected_version": 1}).status_code == 200
         assert client.get(url, headers=owner).json() is None
         first = generate().json()
-        assert first["brief_version"] == 1 and len(first["sections"]) == 9
+        assert first["brief_version"] == 1 and first["format_version"] == 3 and len(first["sections"]) == 12
         assert first == generate().json() == client.get(url, headers=owner).json()
+        saved = (client.app.state.db.collection("srs_documents").document(project_id)
+                 .collection("versions").document("00000001"))
+        legacy = {key: value for key, value in first.items() if key not in ("format_version", "sections")}
+        legacy["sections"] = [{"id": "introduction", "title": "Introduction", "entries": []}]
+        saved.set({"format_version": 2, "document_json": json.dumps(legacy)})
+        assert client.get(url, headers=owner).json()["format_version"] == 2
+        first = generate().json()
+        assert first["format_version"] == 3
+        assert first == client.get(url, headers=owner).json()
+
         assert client.get(url, headers=other).status_code == 404
         assert httpx.get(f"{store_url()}/srs_documents/{project_id}/versions/00000001", headers=owner).status_code == 403
 
@@ -43,7 +54,8 @@ def test_srs_is_versioned_private_and_bound_to_the_current_approval(monkeypatch)
         assert client.get(url, headers=owner).json() is None
         second = generate().json()
         assert second["brief_version"] == 2
-        assert second["sections"] == first["sections"]
+        assert second["sections"][1:] == first["sections"][1:]
+        assert "version 2" in second["sections"][0]["entries"][-1]["text"]
         assert "100 milliseconds" not in str(second)
 
         graph_url = f"/api/v1/dependency-graph/{project_id}"

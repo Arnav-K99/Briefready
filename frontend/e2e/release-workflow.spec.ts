@@ -50,7 +50,7 @@ test('carries a new project through clarification, approval, export and version 
   await srs.click();
   await page.getByRole('button', { name: 'Generate SRS' }).click();
   const document = page.getByRole('article', { name: 'Software Requirements Specification' });
-  await expect(document.getByRole('heading', { name: '9. Unresolved Decisions' })).toBeVisible();
+  await expect(document.getByRole('heading', { name: '11. Unresolved Decisions' })).toBeVisible();
   const pdf = await page.pdf({ path: test.info().outputPath('release-srs.pdf'), format: 'A4' });
   expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
 
