@@ -1,3 +1,4 @@
+from app.repositories.projects import Projects
 from datetime import datetime, timezone
 from math import ceil
 from typing import Annotated, Literal
@@ -138,25 +139,28 @@ def enqueue(request: Request, uid: str, project_id: str, key: str | None, **prev
 
 @router.post("/analyze", status_code=202, response_model=AnalysisRun)
 def start(payload: StartAnalysis, request: Request, user: User, projects: Repository, idempotency_key: Key = None):
-    if projects.get(user.uid, payload.project_id) is None:
+    owner_uid = projects.collaboration_owner(user.uid, payload.project_id)
+    if projects.get(owner_uid, payload.project_id) is None:
         raise missing_project()
-    return enqueue(request, user.uid, payload.project_id, idempotency_key)
+    return enqueue(request, owner_uid, payload.project_id, idempotency_key)
 
 
 @router.post("/contradictions/resolve", status_code=202, response_model=AnalysisRun)
 def clarify(payload: Clarification, request: Request, user: User, projects: Repository, idempotency_key: Key = None):
-    if projects.get(user.uid, payload.project_id) is None:
+    owner_uid = projects.collaboration_owner(user.uid, payload.project_id)
+    if projects.get(owner_uid, payload.project_id) is None:
         raise missing_project()
-    return enqueue(request, user.uid, payload.project_id, idempotency_key,
+    return enqueue(request, owner_uid, payload.project_id, idempotency_key,
                    parent_id=payload.run_id, conflict_id=payload.conflict_id, answer=payload.answer)
 
 
 @router.post("/contradictions/recheck", status_code=202, response_model=AnalysisRun)
 def recheck(payload: ClarificationBatch, request: Request, user: User, projects: Repository, idempotency_key: Key = None):
-    if projects.get(user.uid, payload.project_id) is None:
+    owner_uid = projects.collaboration_owner(user.uid, payload.project_id)
+    if projects.get(owner_uid, payload.project_id) is None:
         raise missing_project()
     return enqueue(
-        request, user.uid, payload.project_id, idempotency_key, parent_id=payload.run_id,
+        request, owner_uid, payload.project_id, idempotency_key, parent_id=payload.run_id,
         clarification_batch=[
             {"conflict_id": item.conflict_id, "text": item.answer} for item in payload.clarifications
         ],
@@ -165,23 +169,36 @@ def recheck(payload: ClarificationBatch, request: Request, user: User, projects:
 
 @router.get("/analysis-runs/latest/{project_id}", response_model=AnalysisRun | None)
 def latest(project_id: RunId, request: Request, user: User, projects: Repository):
-    if projects.get(user.uid, project_id) is None:
+    owner_uid = projects.collaboration_owner(user.uid, project_id)
+    if projects.get(owner_uid, project_id) is None:
         raise missing_project()
-    current = request.app.state.analysis_runs.latest(user.uid, project_id)
+    current = request.app.state.analysis_runs.latest(owner_uid, project_id)
     return view(*current) if current else None
+
+
+def accessible_run(request: Request, user, run_id: str):
+    store = request.app.state.analysis_runs
+    data = store.get(user.uid, run_id)
+    if data is not None:
+        return data
+    record = store.runs.document(run_id).get(timeout=10).to_dict()
+    if record is None:
+        return None
+    owner_uid = Projects(request.app.state.db).collaboration_owner(user.uid, record["project_id"])
+    return record if record["owner_uid"] == owner_uid else None
 
 
 @router.post("/analysis-runs/{run_id}/retry", status_code=202, response_model=AnalysisRun)
 def retry(run_id: RunId, payload: Consent, request: Request, user: User, idempotency_key: Key = None):
-    data = request.app.state.analysis_runs.get(user.uid, run_id)
+    data = accessible_run(request, user, run_id)
     if data is None:
         raise missing_run()
-    return enqueue(request, user.uid, data["project_id"], idempotency_key, parent_id=run_id)
+    return enqueue(request, data["owner_uid"], data["project_id"], idempotency_key, parent_id=run_id)
 
 
 @router.get("/analysis-runs/{run_id}", response_model=AnalysisRun)
 def get_run(run_id: RunId, request: Request, user: User):
-    data = request.app.state.analysis_runs.get(user.uid, run_id)
+    data = accessible_run(request, user, run_id)
     if data is None:
         raise missing_run()
     return view(run_id, data)

@@ -7,6 +7,7 @@ export interface ProjectSummary {
   title: string;
   created_at: string;
   editable?: boolean;
+  can_delete?: boolean;
   shared?: boolean;
 }
 

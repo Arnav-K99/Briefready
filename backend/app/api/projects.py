@@ -20,6 +20,10 @@ def repository(request: Request) -> Projects:
 Repository = Annotated[Projects, Depends(repository)]
 
 
+def collaboration_owner(request: Request, user: Identity, project_id: str) -> str:
+    return Projects(request.app.state.db).collaboration_owner(user.uid, project_id)
+
+
 def name_taken() -> HTTPException:
     return HTTPException(409, detail={
         "code": "project_name_taken", "message": "That project name is already taken. Try another name.",
@@ -74,7 +78,8 @@ class RenameProject(RequestModel):
 def rename_project(project_id: Annotated[str, Path(pattern=IdPattern)], payload: RenameProject,
                    user: User, projects: Repository) -> ProjectSummary:
     try:
-        updated = projects.update(user.uid, project_id, title=payload.title)
+        owner_uid = projects.collaboration_owner(user.uid, project_id)
+        updated = projects.update(owner_uid, project_id, title=payload.title)
     except ProjectNameTaken:
         raise name_taken() from None
     if updated is None:

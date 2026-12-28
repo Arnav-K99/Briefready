@@ -36,7 +36,8 @@ def link_id(token: str) -> str:
 def create_link(
     project_id: RunId, options: LinkOptions, request: Request, user: User, projects: Repository,
 ):
-    if projects.get(user.uid, project_id) is None:
+    owner_uid = projects.collaboration_owner(user.uid, project_id)
+    if projects.get(owner_uid, project_id) is None:
         raise HTTPException(404, detail={"message": "Project not found."})
     token = token_urlsafe(32)
     now = datetime.now(timezone.utc)
@@ -44,7 +45,7 @@ def create_link(
     if expiry <= now:
         raise HTTPException(422, detail={"message": "Choose an end date in the future."})
     request.app.state.db.collection("client_links").document(link_id(token)).create({
-        "project_id": project_id, "owner_uid": user.uid, "expires_at": expiry,
+        "project_id": project_id, "owner_uid": owner_uid, "expires_at": expiry,
     })
     return {"token": token, "expires_at": expiry}
 

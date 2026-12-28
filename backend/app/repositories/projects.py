@@ -70,6 +70,12 @@ class Projects:
             return None
         return Project(id=snapshot.id, **data)
 
+    def collaboration_owner(self, uid: str, project_id: str) -> str:
+        data = self.collection.document(project_id).get(timeout=10).to_dict()
+        if data and data.get("shared") and not data.get("deleted_at"):
+            return data["owner_uid"]
+        return uid
+
     def get_visible(self, uid: str, project_id: str, shared: bool) -> Project | None:
         if not shared:
             return self.get(uid, project_id)
@@ -80,7 +86,7 @@ class Projects:
         owner = data["owner_uid"] == uid
         if not owner and not data.get("shared"):
             return None
-        return Project(id=snapshot.id, editable=owner, **data)
+        return Project(id=snapshot.id, editable=True, can_delete=owner, **data)
 
     def publish(self, uid: str, project_id: str) -> ProjectSummary | None:
         ref = self.collection.document(project_id)
@@ -130,5 +136,5 @@ class Projects:
             query = query.start_after({"__name__": self.collection.document(after)})
         active = (item for item in query.stream(timeout=10) if not item.to_dict().get("deleted_at"))
         snapshots = list(islice(active, limit + 1))
-        items = [ProjectSummary(id=item.id, editable=item.get("owner_uid") == uid, **item.to_dict()) for item in snapshots[:limit]]
+        items = [ProjectSummary(id=item.id, editable=True, can_delete=item.get("owner_uid") == uid, **item.to_dict()) for item in snapshots[:limit]]
         return ProjectPage(items=items, next_cursor=items[-1].id if len(snapshots) > limit else None)

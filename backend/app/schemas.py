@@ -63,6 +63,7 @@ class Identity(BaseModel):
 class ProjectSummary(BaseModel):
     shared: bool = False
     editable: bool = True
+    can_delete: bool = True
     id: str
     title: str
     created_at: datetime

@@ -77,12 +77,13 @@ class Specification(BaseModel):
 
 
 def access(request, projects, user, project_id, *, payload=None, mutate=None):
-    if projects.get(user.uid, project_id) is None:
+    owner_uid = projects.collaboration_owner(user.uid, project_id)
+    if projects.get(owner_uid, project_id) is None:
         raise missing_project()
     store = SpecificationStore(request.app.state.db)
     try:
         run_id, analysis, draft = store.access(
-            user.uid, project_id,
+            owner_uid, project_id,
             run_id=payload.run_id if payload else None,
             revision=payload.revision if payload else None,
             mutate=mutate,
@@ -129,9 +130,10 @@ def save_answers(payload: ResponseEdits, request: Request, user: User, projects:
 
 @router.post("/client-responses/reanalyze", status_code=202, response_model=AnalysisRun)
 def reanalyze(payload: Reanalysis, request: Request, user: User, projects: Repository, idempotency_key: Key = None):
-    if projects.get(user.uid, payload.project_id) is None:
+    owner_uid = projects.collaboration_owner(user.uid, payload.project_id)
+    if projects.get(owner_uid, payload.project_id) is None:
         raise missing_project()
-    return enqueue(request, user.uid, payload.project_id, idempotency_key,
+    return enqueue(request, owner_uid, payload.project_id, idempotency_key,
                    parent_id=payload.run_id, response_revision=payload.revision)
 
 

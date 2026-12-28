@@ -65,7 +65,7 @@ export function Projects() {
                 {project.editable !== false && <details className="project-menu">
                   <summary id={`project-actions-${project.id}`} className="button button--quiet" aria-label={`Actions for ${project.title}`}><MoreHorizontal size={20} aria-hidden="true" /></summary>
                   <div className="surface project-menu-actions">
-                    {(['rename', 'delete', ...(publicProjects && !project.shared ? ['publish' as const] : [])] as const).map((kind) => <Button key={kind} variant="quiet" disabled={mutation.isPending}
+                    {(['rename', ...(project.can_delete !== false ? ['delete' as const] : []), ...(publicProjects && !project.shared ? ['publish' as const] : [])] as const).map((kind) => <Button key={kind} variant="quiet" disabled={mutation.isPending}
                       onClick={(event) => {
                         const menu = event.currentTarget.closest('details');
                         if (menu) menu.open = false;
