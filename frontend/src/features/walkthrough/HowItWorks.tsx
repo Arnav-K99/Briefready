@@ -6,18 +6,17 @@ import './how-it-works.css';
 
 const slides = [
   {
-    image: 'new-project', wideImage: true, title: 'Start a project', alt: 'BriefReady sidebar and New Project form with the request field, document upload and Review request button',
+    image: 'new-project', title: 'Start a project', alt: 'BriefReady sidebar and New Project form with the request field, document upload and Review request button',
     steps: ['Paste the client’s request as they gave it to you. Add any supporting notes or files that give the request more context.',
       'Choose Review request, name and save the project, then select Start analysis.'],
   },
   {
     image: 'reanalysis', title: 'Re-analyse after feedback', alt: 'Re-analysis view showing the previous specification, client answers and four agent handoffs',
-    steps: ['Watch the agents hand off work during the first analysis. When your client sends answers through the private link, BriefReady runs the analysis again.',
-      'If you entered answers yourself, select Re-analyse responses in Client responses.',
-      'Follow the agent handoffs, then review the updated specification to see which decisions still need input.'],
+    steps: ['BriefReady re-runs the analysis when your client submits answers. If you entered the answers yourself, choose Re-analyse responses.',
+      'Watch the agent handoffs, then review the updated specification for decisions that still need input.'],
   },
   {
-    image: 'specification', wideImage: true, title: 'Review the specification', alt: 'BriefReady sidebar and Specification with Confirmed, Unclear and Missing groups and a deliverables checklist',
+    image: 'specification', title: 'Review the specification', alt: 'BriefReady sidebar and Specification with Confirmed, Unclear and Missing groups and a deliverables checklist',
     steps: ['Expand a requirement to see what BriefReady found and the evidence behind it. Use the status filters to focus on unclear or missing decisions.',
       'Accept or adapt a suggestion when it fits, or record the client’s own answer. Confirmed functional features appear in the deliverables checklist.'],
   },
@@ -52,9 +51,9 @@ const slides = [
       'Use the contents panel to jump between sections and review the detailed requirements before sharing or printing the document.'],
   },
   {
-    image: 'dependency-graph', title: 'Explore the dependency graph', alt: 'Interactive Dependency Graph with connected feature nodes and graph controls',
+    image: 'dependency-graph', title: 'Explore the dependency graph', alt: 'Full dependency map with the vendor directory and profile linked by a prerequisite arrow',
     steps: ['Open Dependency Graph from the SRS or the sidebar and generate the graph from the approved brief.',
-      'Select a node to inspect its details and follow the connections to see which features need to be in place first.'],
+      'Select a node to inspect its connections. Choose Full map to expand the graph, then use the zoom controls to explore.'],
   },
 ];
 
@@ -73,7 +72,7 @@ export function HowItWorks() {
     }}>
       <CircleHelp aria-hidden="true" />How it works
     </button>
-    <dialog ref={dialog} className="walkthrough" data-wide-image={slide.wideImage} aria-labelledby="walkthrough-title"
+    <dialog ref={dialog} className="walkthrough" aria-labelledby="walkthrough-title"
       onClick={(event) => { if (event.target === event.currentTarget) dialog.current?.close(); }}>
       <div className="walkthrough-inner">
         <header className="walkthrough-header">
@@ -84,7 +83,7 @@ export function HowItWorks() {
         </header>
         <section key={slide.image} className="walkthrough-slide" aria-labelledby="walkthrough-slide-title">
           <figure className="walkthrough-figure">
-            <img src={`${import.meta.env.BASE_URL}walkthrough/${slide.image}.webp`} alt={slide.alt} />
+            <img src={`${import.meta.env.BASE_URL}walkthrough/${slide.image}.webp`} alt={slide.alt} width={1100} height={500} />
           </figure>
           <div className="walkthrough-copy">
             <h3 id="walkthrough-slide-title" aria-live="polite">{slide.title}</h3>
