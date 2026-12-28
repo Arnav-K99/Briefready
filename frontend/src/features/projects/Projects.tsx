@@ -1,21 +1,27 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, FolderOpen, MoreHorizontal, Plus } from 'lucide-react';
-import { lazy, Suspense, useState } from 'react';
+import { ArrowDownUp, ArrowRight, CalendarDays, FolderOpen, MoreHorizontal, Plus, Search, X } from 'lucide-react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { projectApi, publicProjects } from '../../api/projects';
 import { Button } from '../../components/Button';
 import { SourcePreview } from '../intake/SourcePreview';
 import { useAuth } from '../auth/AuthProvider';
+import './saved-projects.css';
 
 const ProjectAnalysis = lazy(() => import('../analysis/ProjectAnalysis').then(({ ProjectAnalysis }) => ({ default: ProjectAnalysis })));
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
+const titleOrder = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
 
 export function Projects() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [action, setAction] = useState<{ id: string; kind: 'rename' | 'delete' | 'publish' } | null>(null);
   const [title, setTitle] = useState('');
+  const [search, setSearch] = useState('');
+  const [period, setPeriod] = useState('');
+  const [sort, setSort] = useState('');
+  const searchInput = useRef<HTMLInputElement>(null);
   const mutation = useMutation({
     mutationFn: (edit: { id: string; kind: 'rename' | 'delete' | 'publish' }) => edit.kind === 'rename'
       ? projectApi.rename(user!, edit.id, title.trim())
@@ -33,12 +39,41 @@ export function Projects() {
     enabled: Boolean(user),
   });
   const projects = list.data?.pages.flatMap((page) => page.items) ?? [];
+  const query = search.trim().toLocaleLowerCase();
+  const isFiltering = Boolean(query || period);
+  const needsAllPages = isFiltering || Boolean(sort);
+  const { fetchNextPage, hasNextPage, isFetching, isFetchNextPageError } = list;
+
+  useEffect(() => {
+    if (needsAllPages && hasNextPage && !isFetching && !isFetchNextPageError) void fetchNextPage();
+  }, [needsAllPages, hasNextPage, isFetching, isFetchNextPageError, fetchNextPage]);
+
+  const cutoff = new Date();
+  cutoff.setHours(0, 0, 0, 0);
+  cutoff.setDate(cutoff.getDate() - Number(period) + 1);
+  const visible = projects.filter((project) =>
+    project.title.toLocaleLowerCase().includes(query) && (!period || Date.parse(project.created_at) >= cutoff.getTime()));
+  if (sort === 'name') visible.sort((a, b) => titleOrder.compare(a.title, b.title));
+  if (sort === 'newest') visible.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+  if (sort === 'oldest') visible.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+  const searching = needsAllPages && hasNextPage && !isFetchNextPageError;
+  const projectCount = visible.length === 1 ? '1 project' : `${visible.length} projects`;
+
+  function resetFilters() {
+    setSearch('');
+    setPeriod('');
+    searchInput.current?.focus();
+  }
+
   return (
-    <>
-      <section className="page-intro">
-        <h1>Saved projects</h1>
-        <p>Open a project to review its original request and supporting documents.</p>
-      </section>
+    <div className="saved-projects">
+      <header className="page-intro saved-projects-heading">
+        <div>
+          <h1>Saved projects</h1>
+          <p>Find and manage projects in your workspace.</p>
+        </div>
+        <Link className="button button--primary" to="/"><Plus size={17} aria-hidden="true" />New project</Link>
+      </header>
       {list.isPending && <p role="status">Loading saved projects…</p>}
       {list.isError && !list.data && <div className="surface p-5">
         <p className="field-error" role="alert">{list.error.message}</p>
@@ -47,19 +82,59 @@ export function Projects() {
       {list.isSuccess && projects.length === 0 && <div className="surface project-empty">
         <FolderOpen size={20} aria-hidden="true" />
         <div><h2>No saved projects yet</h2><p className="text-muted">Save a request from the review screen to find it here.</p></div>
-        <Link className="button button--primary" to="/"><Plus size={17} aria-hidden="true" />New project</Link>
       </div>}
       {projects.length > 0 && (
-        <ol className="surface projects-list" data-project-reveal>
-          {projects.map((project, index) => (
+        <section className="surface saved-projects-library" aria-label="Project library">
+          <div className="saved-projects-toolbar">
+            <div className="saved-projects-search" role="search" aria-label="Saved projects">
+              <Search size={18} aria-hidden="true" />
+              <input ref={searchInput} type="search" aria-label="Search project names" placeholder="Search project names…"
+                value={search} onChange={(event) => setSearch(event.target.value)} />
+              {search && <Button variant="quiet" aria-label="Clear search" onClick={() => {
+                setSearch('');
+                searchInput.current?.focus();
+              }}><X size={17} aria-hidden="true" /></Button>}
+            </div>
+            <label className="saved-projects-select">
+              <CalendarDays size={16} aria-hidden="true" />
+              <span className="sr-only">Creation date</span>
+              <select value={period} onChange={(event) => setPeriod(event.target.value)}>
+                <option value="">Any date</option>
+                <option value="7">Last 7 days</option>
+                <option value="30">Last 30 days</option>
+                <option value="90">Last 90 days</option>
+              </select>
+            </label>
+            <label className="saved-projects-select">
+              <ArrowDownUp size={16} aria-hidden="true" />
+              <span className="sr-only">Sort projects</span>
+              <select value={sort} onChange={(event) => setSort(event.target.value)}>
+                <option value="">Workspace order</option>
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+                <option value="name">Name A–Z</option>
+              </select>
+            </label>
+          </div>
+          <div className="saved-projects-summary">
+            <p role="status">{searching ? 'Checking more projects…' : isFiltering ? `${projectCount} found`
+              : hasNextPage ? `${projectCount} loaded` : projectCount}</p>
+            {isFiltering && <Button variant="quiet" onClick={resetFilters}>Clear filters</Button>}
+          </div>
+          {visible.length > 0 ? <ol className="projects-list" data-project-reveal>
+          {visible.map((project, index) => (
             <li key={project.id} className="project-list-item">
               <div className="project-row">
                 <span className="project-number">{index + 1}.</span>
               <Link to={`/projects/${project.id}`}>
-                <span>
-                  <strong>{project.title}</strong>
-                  <time dateTime={project.created_at}>{dateFormat.format(new Date(project.created_at))}</time>
+                <span className="saved-projects-name">
+                  <span className="saved-projects-icon"><FolderOpen size={18} aria-hidden="true" /></span>
+                  <span>
+                    <strong>{project.title}</strong>
+                    <time className="saved-projects-date-mobile" dateTime={project.created_at}>{dateFormat.format(new Date(project.created_at))}</time>
+                  </span>
                 </span>
+                <time className="saved-projects-date-desktop" dateTime={project.created_at}>{dateFormat.format(new Date(project.created_at))}</time>
                 <ArrowRight size={18} aria-hidden="true" />
               </Link>
                 {project.editable !== false && <details className="project-menu">
@@ -104,15 +179,20 @@ export function Projects() {
               </form>}
             </li>
           ))}
-        </ol>
+          </ol> : !searching && !hasNextPage && <div className="saved-projects-no-results">
+            <Search size={22} aria-hidden="true" />
+            <h2>No matching projects</h2>
+            <p>Try a different name or choose a wider date range.</p>
+          </div>}
+        </section>
       )}
       {list.isFetchNextPageError && <p className="field-error" role="alert">{list.error.message}</p>}
-      {list.hasNextPage && (
+      {list.hasNextPage && (!needsAllPages || isFetchNextPageError) && (
         <Button className="mt-4" disabled={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>
           {list.isFetchingNextPage ? 'Loading projects…' : 'Load more projects'}
         </Button>
       )}
-    </>
+    </div>
   );
 }
 
