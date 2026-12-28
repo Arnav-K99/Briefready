@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from google.cloud import firestore
 
 from app.repositories.briefs import BriefConflict, BriefStore
-from app.srs.document import SRS, build_srs
+from app.srs.document import CURRENT_FORMAT, SRS, build_srs
 
 
 class SRSStore:
@@ -20,7 +20,7 @@ class SRSStore:
             ref = (self.db.collection("srs_documents").document(project_id)
                    .collection("versions").document(f'{brief["version"]:08}'))
             saved = ref.get(transaction=transaction).to_dict()
-            if saved and (saved.get("format_version") == 3 or (saved.get("format_version") == 2 and not generate)):
+            if saved and (saved.get("format_version") == CURRENT_FORMAT or (saved.get("format_version") in (2, 3) and not generate)):
                 return SRS.model_validate_json(saved["document_json"])
             if not generate:
                 return None

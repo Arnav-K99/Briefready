@@ -8,6 +8,7 @@
 .srs-toc a { display: inline-block; padding-block: 3px; color: var(--action); }
 .srs-toc a:hover { text-decoration: underline; }
 .srs-section-intro { margin-bottom: 14px; color: var(--text-secondary); }
+.srs-entry p + p { margin-top: 0.65em; }
 .srs-entry-block, .srs-model-block { margin-block: 9px; }
 .srs-entry :is(h5,th) { font-weight: 700; }
 .srs-entry-block :is(ol,ul), .srs-model-block ul { padding-inline-start: 1.5em; margin-block: 3px; }
@@ -35,7 +36,7 @@
   .srs-document[data-expanded='true'] h4 { font-size: 12pt; }
   .srs-document[data-expanded='true'] :is(p,a,li,.srs-project-title) { color: #181818; }
   .srs-document[data-expanded='true'] .srs-reference { font-size: 9pt; }
-  .srs-entry-block { break-inside: avoid; }
+  .srs-entry-block p { orphans: 2; widows: 2; }
 }
 
 .srs-model-block { break-inside: avoid; }

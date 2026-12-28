@@ -31,7 +31,7 @@ def test_srs_is_versioned_private_and_bound_to_the_current_approval(monkeypatch)
         assert client.post(brief_url + "/approve", headers=owner, json={"expected_version": 1}).status_code == 200
         assert client.get(url, headers=owner).json() is None
         first = generate().json()
-        assert first["brief_version"] == 1 and first["format_version"] == 3 and len(first["sections"]) == 12
+        assert first["brief_version"] == 1 and first["format_version"] == 4 and len(first["sections"]) == 12
         assert first == generate().json() == client.get(url, headers=owner).json()
         saved = (client.app.state.db.collection("srs_documents").document(project_id)
                  .collection("versions").document("00000001"))
@@ -39,8 +39,11 @@ def test_srs_is_versioned_private_and_bound_to_the_current_approval(monkeypatch)
         legacy["sections"] = [{"id": "introduction", "title": "Introduction", "entries": []}]
         saved.set({"format_version": 2, "document_json": json.dumps(legacy)})
         assert client.get(url, headers=owner).json()["format_version"] == 2
+        legacy["format_version"] = 3
+        saved.set({"format_version": 3, "document_json": json.dumps(legacy)})
+        assert client.get(url, headers=owner).json()["format_version"] == 3
         first = generate().json()
-        assert first["format_version"] == 3
+        assert first["format_version"] == 4
         assert first == client.get(url, headers=owner).json()
 
         assert client.get(url, headers=other).status_code == 404

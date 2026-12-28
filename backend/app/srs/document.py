@@ -8,6 +8,9 @@ from app.ai.validation import stable_id
 from app.dependencies.graph import build_graph
 
 
+CURRENT_FORMAT = 4
+
+
 class Block(BaseModel):
     label: str
     text: str | None = None
@@ -48,52 +51,126 @@ def requirement(item: Requirement) -> Entry:
     return Entry(id=item.id, title=item.title, text=item.description, reference_ids=[item.id])
 
 
-def feature(item: Requirement) -> Entry:
+def sentence(text: str) -> str:
+    return text if text.endswith((".", "?", "!")) else f"{text}."
+
+
+def feature(item: Requirement, related_gaps: list[str], prerequisites: list[str]) -> Entry:
     capabilities = list(dict.fromkeys(part.title for part in item.sub_features))
-    behaviors = []
+    behavior = []
     flow = []
-    for sentence in re.split(r"(?<=[.!?])\s+|\n+", item.description):
-        condition = re.fullmatch(r"((?:when|after|before|once|if) .+?),\s*(.+)", sentence, re.IGNORECASE)
-        if condition:
-            trigger, response = condition.groups()
-            flow.append(f"{trigger.rstrip('.')}. Response: {response}")
-        elif sentence:
-            behaviors.append(sentence)
-    behaviors.extend(f"Include {name} as part of {item.title}." for name in capabilities)
-    checks = [
-        f"Demonstrate {item.title} using a representative in-scope example and compare the observed result with the functional requirement.",
-        *(f"Exercise {name} within {item.title} and record the observed result." for name in capabilities),
-    ]
+    for statement in re.split(r"(?<=[.!?])\s+|\n+", item.description):
+        if re.match(r"^(?:when|after|before|once|if) ", statement, re.IGNORECASE):
+            flow.append(sentence(statement))
+        elif statement:
+            behavior.append(sentence(statement))
+
+    paragraphs = [" ".join(behavior or flow)]
+    checks = []
+    if re.search(r"\bstripe\b", item.description, re.IGNORECASE) and re.search(
+        r"\b(?:usd|u\.s\. dollars?|us dollars?)\b", item.description, re.IGNORECASE
+    ):
+        checks.append(
+            "Run a USD payment in a test environment and inspect the payment record in Stripe. "
+            "Check that Stripe handled the payment and that the currency on the payment record is USD."
+        )
+        paragraphs.append(
+            "The integration must preserve the payment currency as the transaction moves between the application "
+            "and Stripe. During review, compare the currency submitted by the application with the corresponding "
+            "transaction recorded in Stripe to confirm that both sides agree."
+        )
+        if re.search(
+            r"\b(?:sole|only|exclusive)\s+(?:payment\s+)?(?:processor|provider|gateway)\b"
+            r"|\b(?:only Stripe|Stripe (?:only|exclusively))\b",
+            item.description, re.IGNORECASE,
+        ):
+            checks.append(
+                "Review each in-scope payment entry point for consistency with the single-provider rule. "
+                "Follow each route far enough to confirm that it sends the payment to Stripe and does not expose another provider."
+            )
+
+    if re.search(r"\b(?:browse|directory|listings?)\b", item.description, re.IGNORECASE):
+        checks.append(
+            "Prepare several records that belong in the stated browsing scope. Open the feature and compare what "
+            "appears with those records. Include a case with no matching records and confirm with stakeholders "
+            "what the user should see in that case."
+        )
+    if re.search(r"\b(?:get in touch|contact (?:the |a )?(?:vendors?|sellers?|owners?))\b",
+                 item.description, re.IGNORECASE):
+        checks.append(
+            "Check the contact path from two distinct records. Confirm each path leads to the party associated "
+            "with the selected record. If contact information is unavailable, use the test to agree which "
+            "message or next step should be shown."
+        )
+    if capabilities:
+        checks.append(
+            f"Exercise the recorded parts of {item.title} ({', '.join(capabilities)}). "
+            "Capture a result for each part and check that the outcome remains available when the parts are used together."
+        )
+    if flow:
+        checks.append(
+            "Reproduce each documented trigger, starting from the relevant project state. "
+            "Record the actual response and compare it with the specified outcome for that trigger."
+        )
+    if not checks:
+        checks.append(
+            f"Choose an in-scope example that exercises {item.title} and walk it through to completion. "
+            "Record the starting state, the action taken, and the visible result. "
+            "Use the confirmed behavior above as the comparison point during review."
+        )
+
+    if capabilities:
+        paragraphs.append(
+            f"The confirmed parts of this feature are {', '.join(capabilities)}. "
+            "Review them together to check that the complete feature is covered."
+        )
+    if prerequisites:
+        paragraphs.append(
+            f"This feature depends on {', '.join(prerequisites)}. "
+            "Include the prerequisite in the test setup so the feature can be checked in its intended context."
+        )
+
+    blocks = [Block(label="Verification", text="\n\n".join(checks))]
+    if flow and behavior:
+        blocks.insert(0, Block(label="Response sequence", text="\n\n".join(flow)))
+    if related_gaps:
+        blocks.append(Block(label="Decisions to confirm", text="\n\n".join(related_gaps)))
     return Entry(
         id=stable_id("FR", item.id),
         title=item.title,
-        text=item.description,
+        text="\n\n".join(paragraphs),
         reference_ids=[item.id],
-        blocks=[
-            Block(label="Priority", text=f"{item.criticality.capitalize()} · recorded in the source specification."),
-            Block(label="Functional requirements", items=behaviors or [
-                "Implement the documented system responses for the corresponding conditions in the next subsection."
-            ]),
-            Block(label="Stimulus and response", text=(
-                "The baseline describes the conditions and responses below. Confirm any unresolved alternate paths."
-                if flow else "The baseline specifies the expected behavior but does not prescribe an interaction sequence. "
-                "Confirm the trigger, prerequisites, and failure response before implementation."
-            ), items=flow),
-            Block(label="Verification procedure", items=checks, ordered=True),
-        ],
+        blocks=[Block(label="Priority", text=item.criticality.capitalize()), *blocks],
     )
 
 
-def quality(item: Requirement) -> Entry:
+def quality(item: Requirement, related_gaps: list[str]) -> Entry:
+    paragraphs = [sentence(item.description)]
+    subject = f"{item.title} {item.description}"
+    if re.search(r"\b(?:responsive|phones?|mobile)\b", subject, re.IGNORECASE):
+        paragraphs.append(
+            "Review the primary screens at an agreed phone viewport. Walk through the in-scope actions and "
+            "record whether the content remains readable and controls can be used throughout the flow. "
+            "Confirm target devices and viewport sizes where the approved baseline leaves them open."
+        )
+    elif re.search(r"\b(?:availability|uptime|offline)\b", subject, re.IGNORECASE):
+        paragraphs.append(
+            "Check whether the main user-facing paths stay available during a representative busy period. "
+            "Record failed or interrupted requests alongside the observed workload. If a numerical availability "
+            "target or measurement period is still open, agree it before declaring a pass."
+        )
+    else:
+        paragraphs.append(
+            f"Evaluate {item.title} using a representative workload or usage scenario, with the relevant environment "
+            "and starting conditions recorded. Capture the observed result alongside the agreed target so reviewers can "
+            "tell whether the evidence supports acceptance."
+        )
     return Entry(
-        id=stable_id("NFR", item.id), title=item.title, text=item.description, reference_ids=[item.id],
-        blocks=[
-            Block(label="Priority", text=item.criticality.capitalize()),
-            Block(label="Measurement and evidence", text=(
-                f"Verify {item.title} under the documented operating conditions. "
-                "Record the measurement method and observed result. Agree any missing threshold, workload, or test environment before marking the requirement as passed."
-            )),
-        ],
+        id=stable_id("NFR", item.id), title=item.title, text="\n\n".join(paragraphs),
+        reference_ids=[item.id],
+        blocks=[Block(label="Priority", text=item.criticality.capitalize()), *(
+            [Block(label="Decisions to confirm", text="\n\n".join(related_gaps))] if related_gaps else []
+        )],
     )
 
 
@@ -114,6 +191,17 @@ def build_srs(analysis: Analysis, *, project_id: str, title: str, version: int,
               reference_ids=list(dict.fromkeys([nodes[edge.source].requirement_id, nodes[edge.target].requirement_id])))
         for edge in graph.edges if edge.kind == "prerequisite"
     ]
+
+    prerequisites: dict[str, list[str]] = {}
+    for edge in graph.edges:
+        if edge.kind == "prerequisite":
+            source, target = nodes[edge.source], nodes[edge.target]
+            prerequisites.setdefault(target.requirement_id, []).append(source.title)
+
+    related_gaps: dict[str, list[str]] = {}
+    for gap in analysis.gaps:
+        for requirement_id in gap.related_requirement_ids:
+            related_gaps.setdefault(requirement_id, []).append(f"{gap.question} {sentence(gap.reason)}")
 
     def requirements(*kinds: str) -> list[Entry]:
         return [requirement(item) for item in confirmed if item.kind in kinds]
@@ -160,13 +248,13 @@ def build_srs(analysis: Analysis, *, project_id: str, title: str, version: int,
                     note("interface-contract", "Interface contract review", "For each approved integration, agree the initiating party, inputs, outputs, response and failure handling. Record interface versions and environment assumptions before implementing a connector."),
                 ]),
         Section(id="functional", title="System Features",
-                summary="Each feature records its expected behavior, priority, and verification. Flow details stay open where the baseline leaves them unspecified.",
-                entries=[feature(item) for item in features] or [
+                summary="Each feature describes its confirmed behavior and how to verify it. Documented response sequences and unresolved decisions appear with the relevant feature.",
+                entries=[feature(item, related_gaps.get(item.id, []), prerequisites.get(item.id, [])) for item in features] or [
                     note("functional", "Functional baseline", "No system feature is confirmed. Resolve the feature decisions before writing implementation tasks or accepting functional coverage.")
                 ]),
         Section(id="non-functional", title="Non-functional Requirements",
                 summary="Defines confirmed quality goals and the evidence needed to verify them.",
-                entries=[*(quality(item) for item in quality_goals),
+                entries=[*(quality(item, related_gaps.get(item.id, [])) for item in quality_goals),
                          note("quality-coverage", "Quality coverage review", "Review performance, availability, privacy, security, accessibility, and maintainability for relevance. For applicable areas, agree observable targets and test conditions. This review does not assign new contractual thresholds.")]),
         Section(id="constraints", title="Operating Environment and Constraints",
                 summary="Separates confirmed implementation boundaries and deadlines from decisions the team still needs to make.",
@@ -223,4 +311,4 @@ def build_srs(analysis: Analysis, *, project_id: str, title: str, version: int,
                 ]),
     ]
     return SRS(project_id=project_id, title=title, brief_version=version, run_id=run_id,
-               generated_at=generated_at, format_version=3, sections=sections)
+               generated_at=generated_at, format_version=CURRENT_FORMAT, sections=sections)

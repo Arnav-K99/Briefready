@@ -18,6 +18,12 @@ function emptySection(id: string) {
   return id === 'unresolved' ? 'No open decisions in this analysis.' : 'No confirmed information.';
 }
 
+const proseFormat = 4;
+
+function paragraphs(text: string) {
+  return text.split(/\n\s*\n/).map((paragraph, index) => <p key={index}>{paragraph}</p>);
+}
+
 const sectionTitle = (title: string, index: number) => `${index + 1}. ${title}`;
 const entryTitle = (title: string, sectionIndex: number, index: number) => `${sectionIndex + 1}.${index + 1} ${title}`;
 
@@ -39,7 +45,7 @@ function plainText(document: SrsDocument) {
           block.label, block.text, ...block.items.map((item, itemIndex) => `${block.ordered ? `${itemIndex + 1}.` : '–'} ${item}`),
         ])),
         entry.reference_ids.length ? `References: ${entry.reference_ids.join(', ')}` : null,
-      ].filter(Boolean).join('\n')) : [emptySection(section.id)]),
+      ].filter(Boolean).join('\n\n')) : [emptySection(section.id)]),
     ]),
   ].filter(Boolean).join('\n\n');
 }
@@ -54,7 +60,7 @@ export default function SrsWorkspace({ project, user, brief, refresh }: {
   const generate = useMutation({
     mutationFn: async () => {
       const saved = await srsApi.generate(user, project.id);
-      if ((saved.format_version ?? 2) < 3) {
+      if ((saved.format_version ?? 2) < proseFormat) {
         throw new Error('This server still generates the older SRS format. Use the preview connected to the updated backend.');
       }
       return saved;
@@ -98,7 +104,8 @@ export function SrsViewer({ current, showDependencies = false, onUpgrade, upgrad
   current: SrsDocument; showDependencies?: boolean; onUpgrade?: () => void; upgrading?: boolean; upgradeError?: string;
 }) {
   const { copy, message } = useCopy();
-  const expanded = (current.format_version ?? 2) >= 3;
+  const format = current.format_version ?? 2;
+  const expanded = format >= 3;
   return <section className="brief-layout srs-layout">
     <article className="surface brief-document srs-document action-motion-output" aria-labelledby="srs-title" data-expanded={expanded}>
       <header className="brief-doc-header">
@@ -113,9 +120,9 @@ export function SrsViewer({ current, showDependencies = false, onUpgrade, upgrad
         <p className="srs-project-title">{current.title}</p>
         <p>Approved Project Brief version {current.brief_version} · {current.generated_at.slice(0, 10)}</p>
         <p className="spec-copy-feedback brief-screen-only" role="status">{message}</p>
-        {!expanded && onUpgrade && <div className="brief-screen-only">
+        {format < proseFormat && onUpgrade && <div className="brief-screen-only">
           <ActionButton pending={upgrading} pendingLabel="Updating…" motion="generate" variant="secondary" onClick={onUpgrade}>
-            Update to detailed SRS
+            {expanded ? 'Update SRS with expanded prose' : 'Update to detailed SRS'}
           </ActionButton>
           {upgradeError && <p role="alert" className="field-error">{upgradeError}</p>}
         </div>}
@@ -149,12 +156,12 @@ export function SrsViewer({ current, showDependencies = false, onUpgrade, upgrad
           {section.summary && <p className="srs-section-intro">{section.summary}</p>}
           {section.entries.length ? section.entries.map((entry, index) => <div className="srs-entry" key={entry.id}>
             <h4 id={`srs-entry-${entry.id}`}>{expanded ? entryTitle(entry.title, sectionIndex, index) : entry.title}</h4>
-            {entry.text && <p>{entry.text}</p>}
+            {entry.text && paragraphs(entry.text)}
             {entry.blocks?.map((block, blockIndex) => {
               const List = block.ordered ? 'ol' : 'ul';
               return <div className={entry.id === 'analysis-model' ? 'srs-model-block' : 'srs-entry-block'} key={block.label + blockIndex}>
                 <h5>{block.label}</h5>
-                {block.text && <p>{block.text}</p>}
+                {block.text && paragraphs(block.text)}
                 {block.items.length > 0 && <List>{block.items.map((item, itemIndex) => <li key={itemIndex}>{item}</li>)}</List>}
               </div>;
             })}
