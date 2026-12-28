@@ -1,3 +1,4 @@
+import { WorkspaceLoading } from '../../components/WorkspaceLoading';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowDownUp, ArrowRight, CalendarDays, ChevronDown, FolderOpen, MoreHorizontal, Plus, Search, X } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
@@ -22,6 +23,8 @@ export function Projects() {
   const [period, setPeriod] = useState('');
   const [sort, setSort] = useState('');
   const searchInput = useRef<HTMLInputElement>(null);
+  const resultsRef = useRef<HTMLOListElement>(null);
+  const actionForm = useRef<HTMLFormElement>(null);
   const mutation = useMutation({
     mutationFn: (edit: { id: string; kind: 'rename' | 'delete' | 'publish' }) => edit.kind === 'rename'
       ? projectApi.rename(user!, edit.id, title.trim())
@@ -31,6 +34,18 @@ export function Projects() {
       await queryClient.invalidateQueries({ queryKey: ['projects', user?.uid] });
     },
   });
+  useEffect(() => {
+    function dismissOutside(event: MouseEvent) {
+      if (!(event.target instanceof Node)) return;
+      const menu = resultsRef.current?.querySelector<HTMLDetailsElement>('.project-menu[open]');
+      if (menu && !menu.contains(event.target)) menu.open = false;
+      if (!mutation.isPending && actionForm.current && !actionForm.current.contains(event.target)) setAction(null);
+    }
+
+    document.addEventListener('click', dismissOutside, true);
+    return () => document.removeEventListener('click', dismissOutside, true);
+  }, [mutation.isPending]);
+
   const list = useInfiniteQuery({
     queryKey: ['projects', user?.uid, 'list'],
     queryFn: ({ pageParam, signal }) => projectApi.list(user!, pageParam, signal),
@@ -74,7 +89,7 @@ export function Projects() {
         </div>
         <Link className="button button--primary" to="/"><Plus size={17} aria-hidden="true" />New project</Link>
       </header>
-      {list.isPending && <p role="status">Loading saved projects…</p>}
+      {list.isPending && <WorkspaceLoading label="Loading saved projects…" />}
       {list.isError && !list.data && <div className="surface p-5">
         <p className="field-error" role="alert">{list.error.message}</p>
         <Button className="mt-3" onClick={() => void list.refetch()}>Try again</Button>
@@ -123,7 +138,7 @@ export function Projects() {
               : hasNextPage ? `${projectCount} loaded` : projectCount}</p>
             {isFiltering && <Button variant="quiet" onClick={resetFilters}>Clear filters</Button>}
           </div>
-          {visible.length > 0 ? <ol className="projects-list" data-project-reveal>
+          {visible.length > 0 ? <ol ref={resultsRef} className="projects-list" data-project-reveal>
           {visible.map((project, index) => (
             <li key={project.id} className="project-list-item">
               <div className="project-row">
@@ -139,7 +154,13 @@ export function Projects() {
                 <time className="saved-projects-date-desktop" dateTime={project.created_at}>{dateFormat.format(new Date(project.created_at))}</time>
                 <ArrowRight size={18} aria-hidden="true" />
               </Link>
-                {project.editable !== false && <details className="project-menu" name="saved-project-actions">
+                {project.editable !== false && <details className="project-menu" name="saved-project-actions" onKeyDown={(event) => {
+                  if (event.key === 'Escape' && event.currentTarget.open) {
+                    event.preventDefault();
+                    event.currentTarget.open = false;
+                    event.currentTarget.querySelector('summary')?.focus();
+                  }
+                }}>
                   <summary id={`project-actions-${project.id}`} className="button button--quiet" aria-label={`Actions for ${project.title}`}><MoreHorizontal size={20} aria-hidden="true" /></summary>
                   <div className="surface project-menu-actions">
                     {(['rename', ...(project.can_delete !== false ? ['delete' as const] : []), ...(publicProjects && !project.shared ? ['publish' as const] : [])] as const).map((kind) => <Button key={kind} variant="quiet" disabled={mutation.isPending}
@@ -153,7 +174,7 @@ export function Projects() {
                   </div>
                 </details>}
               </div>
-              {action?.id === project.id && <form className={action.kind === 'delete' ? 'surface project-delete-popover' : 'project-edit'}
+              {action?.id === project.id && <form ref={actionForm} className={action.kind === 'delete' ? 'surface project-delete-popover' : 'project-edit'}
                 role={action.kind === 'delete' ? 'dialog' : undefined}
                 aria-label={action.kind === 'delete' ? `Delete ${project.title}` : undefined}
                 onKeyDown={(event) => {
@@ -209,13 +230,13 @@ export function SavedProject() {
   });
   return (
     <>
-      {validId && project.isPending && <p role="status">Loading project…</p>}
+      {validId && project.isPending && <WorkspaceLoading label="Loading project…" />}
       {(!validId || project.isError) && (
         <p role="alert" className="surface p-5">{project.error?.message ?? 'This project could not be found.'}</p>
       )}
       {project.data?.editable === false && <SourcePreview request={project.data.request} documents={project.data.documents} />}
       {project.data && project.data.editable !== false && user && (
-        <Suspense fallback={<p role="status">Checking analysis…</p>}>
+        <Suspense fallback={<WorkspaceLoading label="Checking analysis…" />}>
           <ProjectAnalysis key={`${user.uid}:${project.data.id}`} project={project.data} user={user} />
         </Suspense>
       )}

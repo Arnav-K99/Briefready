@@ -1,3 +1,4 @@
+import { WorkspaceLoading } from '../../components/WorkspaceLoading';
 import { ShareClientLink } from '../client/ClientLink';
 import { clientLinksEnabled, sharedWorkspace } from '../../api/workspace';
 import { analysisProviderName, groqZdr, scriptedPreview, zdrNotice } from '../../api/analysis';
@@ -82,7 +83,7 @@ export function ProjectAnalysis({ project, user }: { project: Project; user: Use
     },
   });
 
-  if (latest.isPending) return <p role="status">Checking analysis…</p>;
+  if (latest.isPending) return <WorkspaceLoading label="Checking analysis…" />;
   if (latest.isError) {
     return (
       <div className="surface p-5">
@@ -97,7 +98,7 @@ export function ProjectAnalysis({ project, user }: { project: Project; user: Use
     const name = view === 'srs' ? 'Software Requirements Specification' : 'Dependency Graph';
     const Workspace = view === 'srs' ? SrsWorkspace : DependencyWorkspace;
     const approved = brief.data;
-    if (brief.isPending) return <p role="status">Checking brief approval…</p>;
+    if (brief.isPending) return <WorkspaceLoading label="Checking brief approval…" />;
     if (brief.isError) return <div className="surface spec-panel">
       <p role="alert">{brief.error.message}</p>
       <Button onClick={() => void brief.refetch()}>Check approval again</Button>
@@ -109,13 +110,13 @@ export function ProjectAnalysis({ project, user }: { project: Project; user: Use
         <Link className="button button--secondary mt-3" to="?view=brief">Open Project Brief</Link>
       </div>;
     }
-    return <Suspense fallback={<p role="status">Loading {view === 'srs' ? 'SRS' : 'dependency graph'}…</p>}>
+    return <Suspense fallback={<WorkspaceLoading label={view === 'srs' ? 'Loading SRS…' : 'Loading dependency graph…'} />}>
       <Workspace key={approved.version} project={project} user={user} brief={approved}
         refresh={() => { void brief.refetch(); void latest.refetch(); }} />
     </Suspense>;
   }
   if (search.get('view') === 'brief') {
-    return <Suspense fallback={<p role="status">Loading project brief…</p>}>
+    return <Suspense fallback={<WorkspaceLoading label="Loading project brief…" />}>
       <BriefWorkspace key={project.id} project={project} user={user} run={run} />
     </Suspense>;
   }
@@ -147,7 +148,7 @@ export function ProjectAnalysis({ project, user }: { project: Project; user: Use
 
   if (run?.status === 'analysis_completed') {
     return (
-      <Suspense fallback={<p role="status">Loading specification…</p>}>
+      <Suspense fallback={<WorkspaceLoading label="Loading specification…" />}>
         <SpecificationWorkspace key={run.id} project={project} user={user} run={run} refresh={() => void latest.refetch()} />
       </Suspense>
     );

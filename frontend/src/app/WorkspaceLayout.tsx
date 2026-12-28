@@ -119,6 +119,9 @@ export function WorkspaceLayout() {
         </div>
       </aside>
       <div className="min-w-0">
+        {pathname === '/' && <header className="topbar">
+          <span className="topbar-title">New project</span>
+        </header>}
         <main id="main-content" className="page" ref={mainRef} tabIndex={-1}
           aria-label={savedProjectId ? pageTitle : undefined}>
           {(inDemo || sample) && <div className="mb-3"><span className="mode">Demo Data</span></div>}

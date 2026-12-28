@@ -1,3 +1,4 @@
+import { WorkspaceLoading } from '../../components/WorkspaceLoading';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { WorkspaceUser as User } from '../../api/workspace';
 import { GitFork, Printer } from 'lucide-react';
@@ -48,7 +49,7 @@ export default function SrsWorkspace({ project, user, brief, refresh }: {
 
   useGenerationIntent('srs', document.isSuccess, Boolean(document.data), generate.mutate);
 
-  if (document.isPending) return <p role="status">Loading SRS…</p>;
+  if (document.isPending) return <WorkspaceLoading label="Loading SRS…" />;
   if (document.isError || (document.data && !matching(document.data))) {
     return <section className="surface spec-panel">
       <h2>Software Requirements Specification</h2>

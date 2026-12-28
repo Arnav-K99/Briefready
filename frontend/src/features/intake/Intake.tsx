@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { ArrowRight, FileText, PencilLine, Upload, X } from 'lucide-react';
+import { ArrowRight, ChevronRight, FileText, PencilLine, Upload, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../../components/Button';
 import { documentLimit, readDocuments, requestLimit, samples, useDraft } from './draft';
 import type { Sample } from './draft';
+import './intake.css';
 
 const formatNumber = new Intl.NumberFormat();
 
@@ -73,19 +74,25 @@ export function Intake() {
 
   return (
     <>
-      <section className="page-intro" aria-labelledby="intake-title">
-        <h1 id="intake-title">Understand the request<br className="desktop-break" /> before work begins.</h1>
-        <p>Bring the client’s original request and any supporting notes into one workspace.</p>
-      </section>
+      <header className="page-intro intake-heading">
+        <div>
+          <h1>New project</h1>
+          <p>Paste your client’s request and add any supporting documents.</p>
+        </div>
+        <ol className="intake-steps" aria-label="Project setup steps">
+          <li aria-current="step">Request</li>
+          <li><ChevronRight size={14} aria-hidden="true" />Review &amp; save</li>
+          <li><ChevronRight size={14} aria-hidden="true" />Analysis</li>
+        </ol>
+      </header>
 
-      <form noValidate onSubmit={reviewRequest}>
+      <form className="intake-form" noValidate onSubmit={reviewRequest}>
         <div className="intake-grid">
-          <section className="surface intake-panel" aria-labelledby="request-label">
+          <section className="surface intake-panel intake-request" aria-labelledby="request-label">
             <div className="panel-heading">
               <span className="panel-icon"><PencilLine size={19} aria-hidden="true" /></span>
               <div>
                 <h2><label id="request-label" htmlFor="client-request">Client’s project request</label></h2>
-                <p>Required</p>
               </div>
             </div>
             <textarea
@@ -98,7 +105,7 @@ export function Intake() {
               value={draft.request}
               aria-invalid={Boolean(requestError)}
               aria-describedby={requestError ? 'request-help request-error' : 'request-help'}
-              placeholder="Example: I want a website for our neighbourhood market where visitors can browse vendors and get in touch…"
+              placeholder="Paste the original request here…"
               onChange={(event) => {
                 draft.setRequest(event.target.value);
                 if (requestError && event.target.value.trim()) setRequestError('');
@@ -113,87 +120,88 @@ export function Intake() {
             </div>
           </section>
 
-          <section className="surface intake-panel" aria-labelledby="documents-title">
-            <div className="panel-heading">
-              <span className="panel-icon panel-icon--accent"><FileText size={19} aria-hidden="true" /></span>
-              <div><h2 id="documents-title">Supporting documents</h2><p>Optional</p></div>
-            </div>
-            <div
-              className={`dropzone ${dragging ? 'dropzone--dragging' : ''}`}
-              onDragOver={(event) => {
-                event.preventDefault();
-                if (!importing) setDragging(true);
-              }}
-              onDragLeave={(event) => {
-                if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) {
-                  setDragging(false);
-                }
-              }}
-              onDrop={(event) => {
-                event.preventDefault();
-                setDragging(false);
-                void importFiles(Array.from(event.dataTransfer.files));
-              }}
-            >
-              <span className="upload-icon"><Upload size={20} aria-hidden="true" /></span>
-              <p className="font-semibold">Drop text files here</p>
-              <p className="file-limit" id="file-limit">Up to {documentLimit} .txt files, 64 KB each</p>
-              <Button disabled={importing} onClick={() => fileRef.current?.click()} aria-describedby="file-limit">
-                {importing ? 'Reading documents…' : 'Choose documents'}
-              </Button>
-              <input
-                ref={fileRef}
-                type="file"
-                accept=".txt,text/plain"
-                aria-label="Choose supporting documents"
-                hidden
-                multiple
-                onChange={(event) => {
-                  void importFiles(Array.from(event.target.files ?? []));
-                  event.currentTarget.value = '';
+          <div className="intake-sidebar">
+            <section className="surface intake-panel intake-documents" aria-labelledby="documents-title">
+              <div className="panel-heading">
+                <span className="panel-icon panel-icon--accent"><FileText size={19} aria-hidden="true" /></span>
+                <div><h2 id="documents-title">Supporting documents</h2><p>
+                  {draft.documents.length > 0 ? `${draft.documents.length} of ${documentLimit} attached` : 'Optional'}
+                </p></div>
+              </div>
+              <div
+                className={`dropzone ${dragging ? 'dropzone--dragging' : ''}`}
+                onDragOver={(event) => {
+                  event.preventDefault();
+                  if (!importing) setDragging(true);
                 }}
-              />
-            </div>
-            {draft.documents.length > 0 && (
-              <ul className="documents-list" aria-label="Attached documents">
-                {draft.documents.map((document) => (
-                  <li key={document.id}>
-                    <FileText size={16} aria-hidden="true" />
-                    <span>{document.name}</span>
-                    <Button
-                      className="remove-document"
-                      variant="quiet"
-                      disabled={importing}
-                      aria-label={`Remove ${document.name}`}
-                      onClick={() => {
-                        draft.removeDocument(document.id);
-                        setFileErrors([]);
-                        setMessage(`Removed ${document.name}.`);
-                      }}
-                    ><X size={16} aria-hidden="true" /></Button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {fileErrors.length > 0 && (
-              <ul role="alert" className="field-error">
-                {fileErrors.map((error, index) => <li key={index}>{error}</li>)}
-              </ul>
-            )}
-          </section>
-        </div>
-
-        <div className="surface intake-actions">
-          <div className="sample-actions">
-            <h2>Try a sample request</h2>
-            <div className="flex flex-wrap gap-x-2">
+                onDragLeave={(event) => {
+                  if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) {
+                    setDragging(false);
+                  }
+                }}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  setDragging(false);
+                  void importFiles(Array.from(event.dataTransfer.files));
+                }}
+              >
+                <p className="font-semibold">Drop text files here</p>
+                <p className="file-limit" id="file-limit">Up to {documentLimit} .txt files, 64 KB each</p>
+                <Button disabled={importing} onClick={() => fileRef.current?.click()} aria-describedby="file-limit">
+                  <Upload size={16} aria-hidden="true" />{importing ? 'Reading documents…' : 'Choose documents'}
+                </Button>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept=".txt,text/plain"
+                  aria-label="Choose supporting documents"
+                  hidden
+                  multiple
+                  onChange={(event) => {
+                    void importFiles(Array.from(event.target.files ?? []));
+                    event.currentTarget.value = '';
+                  }}
+                />
+              </div>
+              {draft.documents.length > 0 && (
+                <ul className="documents-list" aria-label="Attached documents">
+                  {draft.documents.map((document) => (
+                    <li key={document.id}>
+                      <FileText size={16} aria-hidden="true" />
+                      <span>{document.name}</span>
+                      <Button
+                        className="remove-document"
+                        variant="quiet"
+                        disabled={importing}
+                        aria-label={`Remove ${document.name}`}
+                        onClick={() => {
+                          draft.removeDocument(document.id);
+                          setFileErrors([]);
+                          setMessage(`Removed ${document.name}.`);
+                        }}
+                      ><X size={16} aria-hidden="true" /></Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {fileErrors.length > 0 && (
+                <ul role="alert" className="field-error">
+                  {fileErrors.map((error, index) => <li key={index}>{error}</li>)}
+                </ul>
+              )}
+            </section>
+            <section className="surface intake-samples" aria-labelledby="intake-samples-title">
+              <h2 id="intake-samples-title">Try a sample request</h2>
               {samples.map((sample) => (
                 <Button key={sample.name} variant="quiet" disabled={importing} onClick={() => loadSample(sample)}>
-                  {sample.name}
+                  {sample.buttonLabel}<ArrowRight size={15} aria-hidden="true" />
                 </Button>
               ))}
-            </div>
+            </section>
           </div>
+        </div>
+
+        <div className="intake-review-actions">
           <div className="submit-actions flex flex-wrap items-center gap-2">
             {hasDraft && <Button variant="quiet" disabled={importing} onClick={clearDraft}>Clear draft</Button>}
             <Button type="submit" variant="primary" disabled={importing}>

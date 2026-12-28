@@ -566,7 +566,20 @@
 .project-menu { position: relative; }
 .project-menu > summary { list-style: none; }
 .project-menu > summary::-webkit-details-marker { display: none; }
-.project-menu-actions { position: absolute; inset-inline-end: 0; z-index: 2; display: grid; min-width: 8rem; padding: 4px; }
+@layer components {
+  .project-menu-actions {
+    position: absolute;
+    inset-inline-end: calc(100% + 5px);
+    inset-block-start: 50%;
+    transform: translateY(-50%);
+    z-index: 2;
+    display: flex;
+    gap: 2px;
+    padding: 2px;
+    white-space: nowrap;
+  }
+  .project-menu-actions .button { min-height: 38px; padding-inline: 9px; font-size: 13px; }
+}
 .project-edit { display: grid; gap: 8px; padding: 8px 0 14px; }
 .project-edit label { display: grid; gap: 4px; max-width: 26rem; }
 .project-edit input { border: 1px solid var(--field-border); border-radius: var(--control-radius); padding: 8px; }

@@ -1,3 +1,4 @@
+import { WorkspaceLoading } from '../../components/WorkspaceLoading';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { WorkspaceUser as User } from '../../api/workspace';
 import { Printer } from 'lucide-react';
@@ -39,7 +40,7 @@ export default function DependencyWorkspace({ project, user, brief, refresh }: {
   });
   useGenerationIntent('dependencies', graph.isSuccess, Boolean(graph.data), generate.mutate);
 
-  if (graph.isPending) return <p role="status">Loading dependency graph…</p>;
+  if (graph.isPending) return <WorkspaceLoading label="Loading dependency graph…" />;
   if (graph.isError || (graph.data && (graph.data.brief_version !== brief.version || graph.data.run_id !== brief.run_id))) {
     return <div className="surface spec-panel"><p role="alert">{graph.error?.message ?? 'The approved brief has changed.'}</p>
       <Button className="mt-3" onClick={() => { refresh(); void graph.refetch(); }}>Refresh approval</Button></div>;

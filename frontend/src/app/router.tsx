@@ -1,3 +1,4 @@
+import { WorkspaceLoading } from '../components/WorkspaceLoading';
 import { ClientLink } from '../features/client/ClientLink';
 import { createBrowserRouter, Link, Navigate, Outlet, useRouteError } from 'react-router-dom';
 import { Button } from '../components/Button';
@@ -31,7 +32,7 @@ function WorkspaceError() {
 
 function ProjectSession() {
   const { user, ready } = useAuth();
-  if (!ready) return <p role="status">Opening your workspace…</p>;
+  if (!ready) return <WorkspaceLoading label="Opening your workspace…" />;
   return user ? <Outlet /> : <div className="surface p-5">
     <p role="alert">Could not open your workspace. Check your connection and try again.</p>
     <Button className="mt-3" onClick={() => window.location.reload()}>Try again</Button>

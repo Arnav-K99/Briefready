@@ -1,3 +1,4 @@
+import { WorkspaceLoading } from '../../components/WorkspaceLoading';
 import { ShareClientLink } from '../client/ClientLink';
 import { clientLinksEnabled, sharedWorkspace } from '../../api/workspace';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -61,7 +62,7 @@ export default function SpecificationWorkspace({ project, user, run, refresh }: 
     },
   });
 
-  if (spec.isPending) return <p role="status">Loading specification…</p>;
+  if (spec.isPending) return <WorkspaceLoading label="Loading specification…" />;
   if (spec.isError || spec.data.run_id !== run.id) return (
     <section className="surface spec-panel">
       <p role="alert">{spec.error?.message ?? 'A newer project analysis is available.'}</p>

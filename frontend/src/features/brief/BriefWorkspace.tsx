@@ -1,3 +1,4 @@
+import { WorkspaceLoading } from '../../components/WorkspaceLoading';
 import { analysisProviderName, groqZdr, zdrNotice } from '../../api/analysis';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { WorkspaceUser as User } from '../../api/workspace';
@@ -60,7 +61,7 @@ export default function BriefWorkspace({ project, user, run }: { project: Projec
     },
   });
 
-  if (brief.isPending) return <p role="status">Loading project brief…</p>;
+  if (brief.isPending) return <WorkspaceLoading label="Loading project brief…" />;
   if (brief.isError) return <div className="surface spec-panel" role="alert">{brief.error.message} <Button onClick={() => void brief.refetch()}>Try again</Button></div>;
   const current = brief.data;
   const ready = run?.status === 'analysis_completed';

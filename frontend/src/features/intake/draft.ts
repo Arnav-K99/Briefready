@@ -7,10 +7,12 @@ export const documentByteLimit = 64 * 1024;
 export const samples = [
   {
     name: 'Neighbourhood Market',
+    buttonLabel: 'Neighbourhood Market',
     text: 'I want a simple, welcoming website for our neighbourhood market. Visitors should be able to browse local vendors, see their products and get in touch with them. The site should work well on phones and be ready before the summer campaign. We do not want it to go offline, even during busy periods.',
   },
   {
     name: 'Vendor directory conflict',
+    buttonLabel: 'Vendor directory',
     text: 'Build a public vendor directory for our neighbourhood market. Every visitor must see each vendor’s personal phone number on the public profile. Personal phone numbers must remain private and must never appear on the public profile.',
   },
 ] as const;
