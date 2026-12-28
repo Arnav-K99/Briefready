@@ -86,7 +86,7 @@ class Projects:
         owner = data["owner_uid"] == uid
         if not owner and not data.get("shared"):
             return None
-        return Project(id=snapshot.id, editable=True, can_delete=owner, **data)
+        return Project(id=snapshot.id, **data)
 
     def publish(self, uid: str, project_id: str) -> ProjectSummary | None:
         ref = self.collection.document(project_id)
@@ -104,23 +104,22 @@ class Projects:
     def update(self, uid: str, project_id: str, *, title: str | None = None) -> ProjectSummary | None:
         ref = self.collection.document(project_id)
 
-        profile = self.db.collection("users").document(uid)
-
         @firestore.transactional
         def apply(transaction):
-            if title is not None:
-                profile.get(transaction=transaction)
             data = ref.get(transaction=transaction).to_dict()
-            if not data or data["owner_uid"] != uid or data.get("deleted_at"):
+            if not data or data.get("deleted_at") or (data["owner_uid"] != uid and not data.get("shared")):
                 return None
             if title is None:
                 transaction.update(ref, {"deleted_at": firestore.SERVER_TIMESTAMP})
             else:
+                owner_uid = data["owner_uid"]
+                profile = self.db.collection("users").document(owner_uid)
+                profile.get(transaction=transaction)
                 if title.strip().casefold() != data["title"].strip().casefold():
-                    self._check_title(uid, title, transaction, exclude_id=ref.id)
+                    self._check_title(owner_uid, title, transaction, exclude_id=ref.id)
                 transaction.set(profile, {"project_names_updated_at": firestore.SERVER_TIMESTAMP}, merge=True)
                 transaction.update(ref, {"title": title, "original_title": data.get("original_title", data["title"])})
-            return ProjectSummary(id=ref.id, title=title or data["title"], created_at=data["created_at"])
+            return ProjectSummary(id=ref.id, title=title or data["title"], created_at=data["created_at"], shared=data.get("shared", False))
 
         return apply(self.db.transaction())
 
@@ -136,5 +135,5 @@ class Projects:
             query = query.start_after({"__name__": self.collection.document(after)})
         active = (item for item in query.stream(timeout=10) if not item.to_dict().get("deleted_at"))
         snapshots = list(islice(active, limit + 1))
-        items = [ProjectSummary(id=item.id, editable=True, can_delete=item.get("owner_uid") == uid, **item.to_dict()) for item in snapshots[:limit]]
+        items = [ProjectSummary(id=item.id, **item.to_dict()) for item in snapshots[:limit]]
         return ProjectPage(items=items, next_cursor=items[-1].id if len(snapshots) > limit else None)

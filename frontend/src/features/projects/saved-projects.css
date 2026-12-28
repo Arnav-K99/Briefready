@@ -46,7 +46,13 @@
 .saved-projects-search input { padding-inline-end: 10px; }
 .saved-projects-search input::-webkit-search-cancel-button { appearance: none; }
 .saved-projects-search .button { flex: none; padding: 0; }
-.saved-projects-select select { padding-inline-end: 8px; cursor: pointer; }
+.saved-projects-select { position: relative; }
+.saved-projects-select select { appearance: none; padding-inline-end: 29px; cursor: pointer; }
+.saved-projects-select-chevron {
+  position: absolute;
+  inset-inline-end: 9px;
+  pointer-events: none;
+}
 .saved-projects-select option { background: var(--field-surface); }
 
 .saved-projects-summary {

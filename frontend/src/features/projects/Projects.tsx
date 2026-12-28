@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDownUp, ArrowRight, CalendarDays, FolderOpen, MoreHorizontal, Plus, Search, X } from 'lucide-react';
+import { ArrowDownUp, ArrowRight, CalendarDays, ChevronDown, FolderOpen, MoreHorizontal, Plus, Search, X } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { projectApi, publicProjects } from '../../api/projects';
@@ -104,6 +104,7 @@ export function Projects() {
                 <option value="30">Last 30 days</option>
                 <option value="90">Last 90 days</option>
               </select>
+              <ChevronDown className="saved-projects-select-chevron" size={15} aria-hidden="true" />
             </label>
             <label className="saved-projects-select">
               <ArrowDownUp size={16} aria-hidden="true" />
@@ -114,6 +115,7 @@ export function Projects() {
                 <option value="oldest">Oldest first</option>
                 <option value="name">Name A–Z</option>
               </select>
+              <ChevronDown className="saved-projects-select-chevron" size={15} aria-hidden="true" />
             </label>
           </div>
           <div className="saved-projects-summary">
@@ -137,7 +139,7 @@ export function Projects() {
                 <time className="saved-projects-date-desktop" dateTime={project.created_at}>{dateFormat.format(new Date(project.created_at))}</time>
                 <ArrowRight size={18} aria-hidden="true" />
               </Link>
-                {project.editable !== false && <details className="project-menu">
+                {project.editable !== false && <details className="project-menu" name="saved-project-actions">
                   <summary id={`project-actions-${project.id}`} className="button button--quiet" aria-label={`Actions for ${project.title}`}><MoreHorizontal size={20} aria-hidden="true" /></summary>
                   <div className="surface project-menu-actions">
                     {(['rename', ...(project.can_delete !== false ? ['delete' as const] : []), ...(publicProjects && !project.shared ? ['publish' as const] : [])] as const).map((kind) => <Button key={kind} variant="quiet" disabled={mutation.isPending}

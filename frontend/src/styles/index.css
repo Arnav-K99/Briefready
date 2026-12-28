@@ -27,7 +27,7 @@
   .wordmark { width: fit-content; min-height: var(--minimum-control); display: flex; align-items: center; gap: 11px; color: var(--action-text); font-weight: 750; font-size: 21px; letter-spacing: -.045em; }
   .wordmark-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: var(--linen); color: var(--action); font: 700 22px/1 var(--font-editorial); }
   .workspace-card, .sidebar-note, .upcoming { display: none; }
-  .sidebar-footer { margin-top: 10px; }
+  .sidebar-footer { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-top: 10px; }
   .sidebar-theme-toggle { inline-size: var(--minimum-control); justify-content: center; cursor: pointer; }
   .sidebar-theme-toggle:hover { background: rgb(255 255 255 / 10%); }
   .sidebar-footer .sidebar-signout { justify-content: flex-start; color: var(--action-text); }
@@ -967,3 +967,12 @@
   from { opacity: 0; transform: translateX(-10px); }
   to { opacity: 1; transform: none; }
 }
+
+.client-share + .spec-heading { margin-top: 22px; }
+.spec-rail .spec-source { margin-top: 0; }
+.spec-rail .spec-source .intake-grid { grid-template-columns: minmax(0, 1fr); }
+.spec-rail .spec-source .intake-panel { padding: 10px; box-shadow: none; }
+
+.srs-document-actions .button { background: var(--field-surface); border-color: var(--divider); }
+.srs-document-actions .button:hover { background: var(--action-soft); }
+.srs-dependency-link { justify-self: start; }

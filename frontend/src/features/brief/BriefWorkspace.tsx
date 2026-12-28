@@ -5,7 +5,7 @@ import { PencilLine, Printer } from 'lucide-react';
 import { lazy, Suspense, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import type { AnalysisRun } from '../../api/analysis';
-import { briefApi } from '../../api/briefs';
+import { briefApi, isBriefApproved } from '../../api/briefs';
 import type { BriefAction } from '../../api/briefs';
 import type { Project } from '../../api/projects';
 import { ActionButton, Button } from '../../components/Button';
@@ -65,6 +65,7 @@ export default function BriefWorkspace({ project, user, run }: { project: Projec
   const current = brief.data;
   const ready = run?.status === 'analysis_completed';
   const currentRun = ready && current?.run_id === run?.id;
+  const approved = isBriefApproved(current);
   const busy = change.isPending || refine.isPending;
 
   if (!current) {
@@ -105,7 +106,7 @@ export default function BriefWorkspace({ project, user, run }: { project: Projec
         </header>
         <div className="brief-document-heading">
           <h2>{current.title}</h2>
-          <p>Project Brief · {showRound3Features && `Version ${current.version} · `}{labels[current.status]}</p>
+          <p>Project Brief · {showRound3Features && `Version ${current.version} · `}{approved && current.status === 'outdated' ? 'Approved · Previous analysis' : labels[current.status]}</p>
           <p className="brief-message brief-screen-only" role="status">{copyStatus}</p>
           {change.isError && !historyOpen && <p className="field-error brief-screen-only" role="alert">{change.error.message}</p>}
         </div>
@@ -122,9 +123,13 @@ export default function BriefWorkspace({ project, user, run }: { project: Projec
           <Button className="mt-3" disabled={editing || busy} onClick={() => { change.reset(); setHistoryOpen(true); }}>Previous versions</Button>
         </section>}
         <section className="surface spec-panel">
-          <h3>{current.status === 'approved' ? 'Brief approved'  : 'Review and approve'}</h3>
-          {current.status === 'approved' ? <p className="text-muted">{showRound3Features ? 'This version is the approved baseline for the Dependency Graph and SRS.' : 'This brief is approved.'}</p>
-            : <p className="text-muted">Approve this version as the working project baseline.</p>}
+          <h3>{approved ? 'Brief approved' : current.status === 'outdated' ? 'Brief needs updating' : 'Review and approve'}</h3>
+          {approved ? <p className="text-muted">{current.status === 'outdated'
+            ? 'This version is still approved. Generate a new draft to review the latest analysis.'
+            : showRound3Features ? 'This version is the approved baseline for the Dependency Graph and SRS.' : 'This brief is approved.'}</p>
+            : <p className="text-muted">{current.status === 'outdated'
+              ? 'A newer analysis is available. Generate an updated brief and approve it to unlock SRS and Dependency Graph.'
+              : 'Approve this version as the working project baseline.'}</p>}
           {!currentRun ? <div className="brief-approval-actions">
             {ready ? <ActionButton pending={busy} pendingLabel="Generating…" motion="generate" onClick={() => change.mutate({ kind: 'generate' })}>Generate from latest analysis</ActionButton>
               : <Link className="button button--secondary" to="?view=specification">Open latest analysis</Link>}
@@ -153,10 +158,9 @@ export default function BriefWorkspace({ project, user, run }: { project: Projec
             </form>
           )}
         </section>
-        {showRound3Features && currentRun && current.status === 'approved' &&
-          <div className="spec-actions">
-            <Link className="button button--primary" to="?view=srs">Generate SRS</Link>
-          </div>}
+        {showRound3Features && approved && <div className="spec-actions">
+          <Link className="button button--primary" to="?view=srs" state={{ generate: 'srs' }}>Generate SRS</Link>
+        </div>}
       </aside>
       {showRound3Features && historyOpen && <BriefHistory brief={current} user={user} onClose={() => setHistoryOpen(false)}
         onRestore={(version) => change.mutate({ kind: 'restore', version: current.version, restore: version })}

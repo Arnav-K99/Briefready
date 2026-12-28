@@ -15,6 +15,7 @@ import { showRound3Features } from '../../app/roundFeatures';
 import { isCurrentWorkspace } from '../auth/firebase';
 import { SourcePreview } from '../intake/SourcePreview';
 import { ConflictForm } from './ConflictCard';
+import { isBriefApproved } from '../../api/briefs';
 import { briefKey, useBrief } from '../brief/useBrief';
 import { AnalysisHandoffs } from './AnalysisHandoffs';
 
@@ -101,7 +102,7 @@ export function ProjectAnalysis({ project, user }: { project: Project; user: Use
       <p role="alert">{brief.error.message}</p>
       <Button onClick={() => void brief.refetch()}>Check approval again</Button>
     </div>;
-    if (approved?.status !== 'approved' || run?.status !== 'analysis_completed' || run.id !== approved.run_id) {
+    if (!approved || !isBriefApproved(approved)) {
       return <div className="surface spec-panel">
         <h2>{name}</h2>
         <p>Approve the current Project Brief to unlock its {view === 'srs' ? 'SRS' : name}.</p>

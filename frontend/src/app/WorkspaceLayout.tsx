@@ -1,4 +1,3 @@
-import { sharedWorkspace } from '../api/workspace';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, NavLink, Outlet, useLocation, useMatches, useNavigationType } from 'react-router-dom';
@@ -8,8 +7,9 @@ import { useAuth } from '../features/auth/AuthProvider';
 import { showRound3Features } from './roundFeatures';
 import { demoLink, demoPath, demoStages } from '../features/demo/market';
 import { useDraft } from '../features/intake/draft';
-import { HowItWorks } from '../features/walkthrough/HowItWorks';
+import { isBriefApproved } from '../api/briefs';
 import { useBrief } from '../features/brief/useBrief';
+import { HowItWorks } from '../features/walkthrough/HowItWorks';
 
 const projectStages = [
   { title: 'Specification', view: 'specification', Icon: ClipboardList },
@@ -32,7 +32,7 @@ export function WorkspaceLayout() {
   const demoStage = demoStages.find(({ id }) => id === stage && search) ?? demoStages[0];
   const pageKey = inDemo ? demoLink(demoStage.id) : savedProjectId ? `${pathname}:${stage}` : pathname;
   const { user } = useAuth();
-  const brief = useBrief(user, showRound3Features ? savedProjectId : undefined);
+  const { data: brief } = useBrief(user, showRound3Features ? savedProjectId : undefined);
   const { data: savedProject } = useQuery<Project>({
     queryKey: ['projects', user?.uid, savedProjectId],
     enabled: false,
@@ -100,7 +100,7 @@ export function WorkspaceLayout() {
                 <Icon aria-hidden="true" />{title}
               </Link>
             ))}
-            {showRound3Features && brief.data?.status === 'approved' && <>
+            {showRound3Features && isBriefApproved(brief) && <>
               <Link to={`${pathname}?view=dependencies`} aria-current={stage === 'dependencies' ? 'page' : undefined} className="nav-item">
                 <GitFork aria-hidden="true" />Dependency Graph
               </Link>
@@ -116,18 +116,14 @@ export function WorkspaceLayout() {
             title={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={() => setDark(!dark)}>
             {dark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
           </button>
-          <p className="sidebar-note">{inDemo ? 'This walkthrough uses prepared sample results.' : sharedWorkspace ? 'Projects are shared in this workspace.' : 'Saved projects are available in this browser.'}</p>
         </div>
       </aside>
       <div className="min-w-0">
-        {!savedProjectId && <header className="topbar">
-          <span className="topbar-title">{pageTitle}</span>
-          <div className="account-controls">
-            {(inDemo || sample) && <span className="mode">Demo Data</span>}
-          </div>
-        </header>}
         <main id="main-content" className="page" ref={mainRef} tabIndex={-1}
-          aria-label={savedProjectId ? pageTitle : undefined}><Outlet /></main>
+          aria-label={savedProjectId ? pageTitle : undefined}>
+          {(inDemo || sample) && <div className="mb-3"><span className="mode">Demo Data</span></div>}
+          <Outlet />
+        </main>
       </div>
     </div>
   );

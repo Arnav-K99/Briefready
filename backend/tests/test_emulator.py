@@ -194,3 +194,26 @@ def test_saved_project_rename_and_delete(api):
     assert api.delete(project_path, headers=owner_headers).status_code == 200
     assert api.get(project_path, headers=owner_headers).status_code == 404
     assert api.get("/api/v1/projects", headers=owner_headers).json()["items"] == []
+
+
+def test_shared_project_can_be_opened_renamed_and_deleted_by_another_workspace_user(api):
+    owner = authorization(register())
+    collaborator = authorization(register())
+    saved = api.post("/api/v1/projects", headers=owner, json={
+        "title": "Shared project", "request": "Build a vendor directory.", "shared": True,
+    })
+    assert saved.status_code == 201
+    project_id = saved.json()["id"]
+    path = f"/api/v1/projects/{project_id}"
+
+    listed = api.get("/api/v1/projects", headers=collaborator, params={"shared": True}).json()["items"]
+    item = next(item for item in listed if item["id"] == project_id)
+    assert item["editable"] and item["can_delete"]
+    opened = api.get(path, headers=collaborator, params={"shared": True})
+    assert opened.status_code == 200
+    assert opened.json()["can_delete"]
+    assert api.patch(path, headers=collaborator, json={"title": "Renamed by collaborator"}).status_code == 200
+    assert api.get(path, headers=owner).json()["title"] == "Renamed by collaborator"
+    assert api.delete(path, headers=collaborator).status_code == 200
+    assert api.get(path, headers=owner).status_code == 404
+    assert api.get(path, headers=collaborator, params={"shared": True}).status_code == 404

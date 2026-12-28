@@ -45,3 +45,19 @@ def test_srs_is_versioned_private_and_bound_to_the_current_approval(monkeypatch)
         assert second["brief_version"] == 2
         assert second["sections"] == first["sections"]
         assert "100 milliseconds" not in str(second)
+
+        graph_url = f"/api/v1/dependency-graph/{project_id}"
+        graph = client.post("/api/v1/dependency-graph/generate", headers=owner, json=payload)
+        assert graph.status_code == 200
+        spec = client.get(f"/api/v1/specification/{project_id}", headers=owner).json()
+        rerun = client.post("/api/v1/client-responses/reanalyze", headers=owner, json={
+            **payload, "run_id": spec["run_id"], "revision": spec["revision"],
+            "allow_external_processing": True,
+        })
+        assert rerun.status_code == 202
+        assert wait_for_run(client, owner, rerun.json()["id"])["status"] == "analysis_completed"
+        reopened = client.get(brief_url, headers=owner).json()
+        assert reopened["status"] == "outdated"
+        assert reopened["approved_at"] and reopened["run_id"] == second["run_id"]
+        assert client.get(url, headers=owner).json() == generate().json() == second
+        assert client.get(graph_url, headers=owner).json() == graph.json()

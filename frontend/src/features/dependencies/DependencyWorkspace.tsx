@@ -8,6 +8,7 @@ import type { Brief } from '../../api/briefs';
 import type { Project } from '../../api/projects';
 import { ActionButton, Button } from '../../components/Button';
 import { isCurrentWorkspace } from '../auth/firebase';
+import { useGenerationIntent } from '../brief/useGenerationIntent';
 import { GraphView } from './GraphView';
 
 const compact = '(max-width: 680px)';
@@ -36,6 +37,8 @@ export default function DependencyWorkspace({ project, user, brief, refresh }: {
       queryClient.setQueryData(key, saved);
     },
   });
+  useGenerationIntent('dependencies', graph.isSuccess, Boolean(graph.data), generate.mutate);
+
   if (graph.isPending) return <p role="status">Loading dependency graph…</p>;
   if (graph.isError || (graph.data && (graph.data.brief_version !== brief.version || graph.data.run_id !== brief.run_id))) {
     return <div className="surface spec-panel"><p role="alert">{graph.error?.message ?? 'The approved brief has changed.'}</p>

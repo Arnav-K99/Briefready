@@ -10,7 +10,6 @@ import { specificationApi } from '../../api/specification';
 import type { Change, Specification } from '../../api/specification';
 import { Button } from '../../components/Button';
 import { isCurrentWorkspace } from '../auth/firebase';
-import { SourcePreview } from '../intake/SourcePreview';
 import { ClientQuestions, ClientResponses } from './ClientPanels';
 import { useCopy } from './copy';
 import { SpecificationPanel } from './SpecificationPanel';
@@ -85,15 +84,9 @@ export default function SpecificationWorkspace({ project, user, run, refresh }: 
         : view === 'responses' ? <ClientResponses entries={data.questions} busy={mutation.isPending}
           canRerunWithoutAnswers={data.applied_response_count > 0}
           onSave={(edits) => editResponses(edits, false)} onRerun={(edits) => editResponses(edits, true)} />
-        : <>
-          <SpecificationPanel spec={data} project={project} busy={mutation.isPending} copy={copy}
-            onEdit={(change) => mutation.mutate({ spec: data, change })}
-            onRerun={() => mutation.mutate({ spec: data, rerun: true })} />
-          <details className="surface spec-source">
-            <summary>Original client material</summary>
-            <SourcePreview request={project.request} documents={project.documents} />
-          </details>
-        </>}
+        : <SpecificationPanel spec={data} project={project} busy={mutation.isPending} copy={copy}
+          onEdit={(change) => mutation.mutate({ spec: data, change })}
+          onRerun={() => mutation.mutate({ spec: data, rerun: true })} />}
     </section>
   );
 }

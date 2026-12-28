@@ -109,7 +109,7 @@ class BriefStore:
             return {
                 **version, "id": project_id, "status": status,
                 "active_run_id": head["run_id"] if head else None,
-                "approved_at": brief["approved_at"] if current else None,
+                "approved_at": brief["approved_at"],
                 "last_approved_at": approval_date(brief, brief["version"], approval),
             }
 

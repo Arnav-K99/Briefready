@@ -24,6 +24,10 @@ export interface Brief extends BriefVersion {
   approved_at?: string | null;
 }
 
+export function isBriefApproved(brief: Brief | null | undefined) {
+  return brief?.status === 'approved' || (brief?.status === 'outdated' && Boolean(brief.approved_at));
+}
+
 export type BriefAction =
   | { kind: 'generate' }
   | { kind: 'edit'; version: number; content: JSONContent }

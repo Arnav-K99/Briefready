@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { WorkspaceUser as User } from '../../api/workspace';
-import { Printer } from 'lucide-react';
+import { GitFork, Printer } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { Brief } from '../../api/briefs';
 import type { Project } from '../../api/projects';
@@ -9,6 +9,7 @@ import type { SrsDocument } from '../../api/srs';
 import { ActionButton, Button } from '../../components/Button';
 import { CopyButton } from '../../components/CopyButton';
 import { isCurrentWorkspace } from '../auth/firebase';
+import { useGenerationIntent } from '../brief/useGenerationIntent';
 import { useCopy } from '../specification/copy';
 
 function emptySection(id: string) {
@@ -45,6 +46,8 @@ export default function SrsWorkspace({ project, user, brief, refresh }: {
     },
   });
 
+  useGenerationIntent('srs', document.isSuccess, Boolean(document.data), generate.mutate);
+
   if (document.isPending) return <p role="status">Loading SRS…</p>;
   if (document.isError || (document.data && !matching(document.data))) {
     return <section className="surface spec-panel">
@@ -75,10 +78,9 @@ export function SrsViewer({ current, showDependencies = false }: { current: SrsD
     <article className="surface brief-document srs-document action-motion-output" aria-labelledby="srs-title">
       <header className="brief-doc-header">
         <span className="brief-brand" translate="no">briefready.</span>
-        <div role="group" aria-label="SRS document actions" className="spec-actions brief-screen-only">
-          {showDependencies && <Link className="button button--secondary" to="?view=dependencies">Dependency Graph</Link>}
-          <CopyButton iconSize={16} onCopy={() => copy(plainText(current), 'SRS')}>Copy SRS</CopyButton>
-          <Button onClick={() => window.print()}><Printer size={16} aria-hidden="true" />Print / Save as PDF</Button>
+        <div role="group" aria-label="SRS document actions" className="spec-actions srs-document-actions brief-screen-only">
+          <CopyButton variant="secondary" iconSize={16} aria-label="Copy SRS" title="Copy SRS" onCopy={() => copy(plainText(current), 'SRS')} />
+          <Button variant="secondary" aria-label="Print / Save as PDF" title="Print / Save as PDF" onClick={() => window.print()}><Printer size={16} aria-hidden="true" /></Button>
         </div>
       </header>
       <div className="brief-document-heading">
@@ -97,9 +99,14 @@ export function SrsViewer({ current, showDependencies = false }: { current: SrsD
         </section>)}
       </div>
     </article>
-    <nav className="surface spec-panel srs-contents brief-screen-only" aria-label="SRS contents">
-      <h3>Contents</h3>
-      <ol>{current.sections.map((section) => <li key={section.id}><a href={`#srs-${section.id}`}>{section.title}</a></li>)}</ol>
-    </nav>
+    <aside className="brief-aside brief-screen-only">
+      <nav className="surface spec-panel srs-contents" aria-label="SRS contents">
+        <h3>Contents</h3>
+        <ol>{current.sections.map((section) => <li key={section.id}><a href={`#srs-${section.id}`}>{section.title}</a></li>)}</ol>
+      </nav>
+      {showDependencies && <Link className="button button--primary srs-dependency-link" to="?view=dependencies" state={{ generate: 'dependencies' }}>
+        <GitFork size={16} aria-hidden="true" />Dependency Graph
+      </Link>}
+    </aside>
   </section>;
 }

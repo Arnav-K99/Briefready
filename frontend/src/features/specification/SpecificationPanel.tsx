@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, ChevronDown, CircleCheck, CircleHelp, CircleMinus, RefreshCw } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { analysisProviderName, groqZdr, zdrNotice } from '../../api/analysis';
+import { SourcePreview } from '../intake/SourcePreview';
 import type { Project } from '../../api/projects';
 import type { Change, Evidence, Priority, Recommendation, Review, Specification, Status } from '../../api/specification';
 import { Button } from '../../components/Button';
@@ -120,13 +120,11 @@ export function SpecificationPanel({ spec, project, busy, onEdit, onRerun, copy 
         <h2>Specification</h2>
         <div className="flex flex-wrap gap-2">
           <CopyButton iconSize={16} aria-label="Copy specification" onCopy={() => copy(formatSpecification(spec), 'Specification')}>Copy</CopyButton>
-          <Button disabled={busy} aria-label="Re-analyse specification" onClick={onRerun} aria-describedby="spec-processing-note">
+          <Button disabled={busy} aria-label="Re-analyse specification" onClick={onRerun}>
             <RefreshCw size={16} aria-hidden="true" />Re-analyse
           </Button>
           <Link className="button button--primary" to="?view=brief">Project Brief<ArrowRight size={16} aria-hidden="true" /></Link>
         </div>
-        <p id="spec-processing-note">Re-analysis shares the request and answers with {analysisProviderName}.</p>
-        {groqZdr && <p className="text-muted">{zdrNotice}</p>}
       </div>
       <div className="spec-status-overview spec-compact-filters" role="group" aria-label="Filter requirements by status">
         {groups.map(({ status, count }) => {
@@ -249,6 +247,10 @@ export function SpecificationPanel({ spec, project, busy, onEdit, onRerun, copy 
             {resolutions.length > 0 && <p>{resolutions.length} resolved in this analysis.</p>}
             <p>{ambiguityCount} {ambiguityCount === 1 ? 'ambiguity' : 'ambiguities'} · {issues.length} flagged {issues.length === 1 ? 'issue' : 'issues'}</p>
           </section>
+          <details className="surface spec-source">
+            <summary>Original client material</summary>
+            <SourcePreview request={project.request} documents={project.documents} />
+          </details>
         </aside>
       </div>
     </>

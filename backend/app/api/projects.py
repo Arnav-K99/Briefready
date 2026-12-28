@@ -78,8 +78,7 @@ class RenameProject(RequestModel):
 def rename_project(project_id: Annotated[str, Path(pattern=IdPattern)], payload: RenameProject,
                    user: User, projects: Repository) -> ProjectSummary:
     try:
-        owner_uid = projects.collaboration_owner(user.uid, project_id)
-        updated = projects.update(owner_uid, project_id, title=payload.title)
+        updated = projects.update(user.uid, project_id, title=payload.title)
     except ProjectNameTaken:
         raise name_taken() from None
     if updated is None:
