@@ -8,7 +8,7 @@ from app.ai.validation import stable_id
 from app.dependencies.graph import build_graph
 
 
-CURRENT_FORMAT = 4
+CURRENT_FORMAT = 5
 
 
 class Block(BaseModel):
@@ -112,6 +112,13 @@ def feature(item: Requirement, related_gaps: list[str], prerequisites: list[str]
             "Reproduce each documented trigger, starting from the relevant project state. "
             "Record the actual response and compare it with the specified outcome for that trigger."
         )
+    if item.kind == "page" or re.search(r"\b(?:list of|required) pages\b", item.title, re.IGNORECASE):
+        paragraphs.append(
+            "The named pages define the navigation and delivery scope for this requirement. During review, "
+            "open each required page through its intended entry point and check that its stated content "
+            "or action is available. If the baseline leaves navigation or access rules open, record those "
+            "decisions separately from the page inventory."
+        )
     if not checks:
         checks.append(
             f"Choose an in-scope example that exercises {item.title} and walk it through to completion. "
@@ -130,7 +137,10 @@ def feature(item: Requirement, related_gaps: list[str], prerequisites: list[str]
             "Include the prerequisite in the test setup so the feature can be checked in its intended context."
         )
 
-    blocks = [Block(label="Verification", text="\n\n".join(checks))]
+    # Sparse approved records still need a separate, readable review paragraph.
+    if len(paragraphs) == 1:
+        paragraphs.append(checks.pop(0))
+    blocks = [Block(label="Verification", text="\n\n".join(checks))] if checks else []
     if flow and behavior:
         blocks.insert(0, Block(label="Response sequence", text="\n\n".join(flow)))
     if related_gaps:

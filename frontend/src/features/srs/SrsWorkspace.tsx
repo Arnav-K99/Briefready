@@ -18,7 +18,7 @@ function emptySection(id: string) {
   return id === 'unresolved' ? 'No open decisions in this analysis.' : 'No confirmed information.';
 }
 
-const proseFormat = 4;
+const proseFormat = 5;
 
 function paragraphs(text: string) {
   return text.split(/\n\s*\n/).map((paragraph, index) => <p key={index}>{paragraph}</p>);

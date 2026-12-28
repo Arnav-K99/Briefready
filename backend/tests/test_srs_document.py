@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 
 from app.ai.models import Analysis, Feature, Quote
-from app.srs.document import build_srs
+from app.srs.document import build_srs, feature
 from test_dependency_graph import requirement
 
 
@@ -18,7 +18,7 @@ def test_srs_is_traceable_stable_and_excludes_unconfirmed_scope():
     arguments = dict(project_id="p", title="Market", version=2, run_id="r", generated_at=datetime.now(timezone.utc))
     document = build_srs(analysis, **arguments)
     by_id = {section.id: section.entries for section in document.sections}
-    assert document.format_version == 4 and len(document.sections) == 12
+    assert document.format_version == 5 and len(document.sections) == 12
     assert all(item.id.startswith("FR-") and item.reference_ids == ["RQ-P"] for item in by_id["functional"])
     assert "Search by vendor name." not in document.model_dump_json()
     feature = by_id["functional"][0]
@@ -51,3 +51,16 @@ def test_payment_prose_separates_confirmed_scope_from_verification():
     assert "USD payment" in positive and "payment record in Stripe" in positive
     assert "single-provider rule" in provider_boundary
     assert payment.description not in verification.text
+
+
+def test_short_feature_and_page_inventory_have_separate_review_paragraphs():
+    for title, description, expected in (
+        ("Functional requirements", "Accept online reservations.", "starting state"),
+        ("List of required pages", "Include Home, Services, and Contact.", "open each required page"),
+    ):
+        item = requirement("RQ-SHORT", title, description)
+        entry = feature(item, [], [])
+        scope, review = entry.text.split("\n\n")
+        assert scope == description
+        assert expected in review
+        assert all(block.text != review for block in entry.blocks)
