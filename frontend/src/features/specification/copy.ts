@@ -56,8 +56,17 @@ export function checklistFeatures(spec: Specification) {
   return [...new Map(features.map((feature) => [feature.title.toLowerCase(), feature])).values()];
 }
 
+export function checklistGroups(features: Requirement[]) {
+  return [
+    { label: '1. Pages', items: features.filter(item => item.kind === 'page') },
+    { label: '2. Features', items: features.filter(item => item.kind === 'functional') },
+  ].filter(group => group.items.length);
+}
+
 export function formatChecklist(features: Requirement[]) {
-  return features.map((item) => `- ${item.title}`).join('\n');
+  return checklistGroups(features).map(({ label, items }) =>
+    [label, ...items.map(item => `- ${item.title}`)].join('\n'),
+  ).join('\n\n');
 }
 
 export function formatRequirements(spec: Specification) {

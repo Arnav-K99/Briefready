@@ -173,8 +173,8 @@ def generate_document(analysis: Analysis) -> Node:
     content.append(heading("Deliverables Checklist"))
     listed: set[str] = set()
     for title, entries in (
-        ("Pages", checklist_items(pages, shared_page_detail)),
-        ("Features", checklist_items(functions)),
+        ("1. Pages", checklist_items(pages, shared_page_detail)),
+        ("2. Features", checklist_items(functions)),
     ):
         unique = [entry for name, entry in entries.items() if name not in listed]
         if unique:

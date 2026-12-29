@@ -45,6 +45,10 @@ function normalizedText(node: JSONContent) {
   return documentText(node).trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
+function isChecklistList(block: JSONContent) {
+  return block.type === 'bulletList' || block.type === 'orderedList';
+}
+
 export function projectBriefContent(document: JSONContent, features: { title: string; kind?: string }[] = []): JSONContent {
   const blocks = document.content ?? [];
   const sectionStarts = blocks.flatMap((block, index) =>
@@ -67,18 +71,17 @@ export function projectBriefContent(document: JSONContent, features: { title: st
     if (omittedSections.has(section.title)) continue;
     if (section.title === 'project objective' && overview &&
         section.blocks.slice(1).map(normalizedText).join(' ') === overviewText) continue;
-    if (section.title !== 'deliverables checklist' || !features.length) {
+    if (section.title !== 'deliverables checklist') {
       content.push(...section.blocks);
       continue;
     }
-    const existing = section.blocks.flatMap(block => block.type === 'bulletList' ? block.content ?? [] : [])
+    const groupName = (block: JSONContent) => normalizedText(block).replace(/^[12]\.\s*/, '');
+    const existing = section.blocks.flatMap(block => isChecklistList(block) ? block.content ?? [] : [])
       .map(normalizedText);
     const missing = features.filter(({ title }) => !existing.some(entry => entry === title.toLowerCase() || entry.startsWith(title.toLowerCase() + " ")));
-    const blocks = section.blocks.filter(block => normalizedText(block) !== 'no confirmed pages or features yet.');
-    if (!missing.length) {
-      content.push(...section.blocks);
-      continue;
-    }
+    const blocks = missing.length
+      ? section.blocks.filter(block => normalizedText(block) !== 'no confirmed pages or features yet.')
+      : section.blocks;
     for (const [kind, label] of [['page', 'Pages'], ['functional', 'Features']]) {
       const items = missing.filter(item => item.kind === kind);
       if (!items.length) continue;
@@ -89,19 +92,29 @@ export function projectBriefContent(document: JSONContent, features: { title: st
           content: [{ type: 'paragraph', content: [{ type: 'text', text: title }] }],
         })),
       };
-      const index = blocks.findIndex(block => block.type === 'heading' && normalizedText(block) === label.toLowerCase());
+      const index = blocks.findIndex(block => block.type === 'heading' && groupName(block) === label.toLowerCase());
       if (index < 0) {
         blocks.push({ type: 'heading', attrs: { level: 3 }, content: [{ type: 'text', text: label }] }, list);
       } else {
         const next = blocks[index + 1];
-        if (next?.type === 'bulletList') {
+        if (next && isChecklistList(next)) {
           blocks[index + 1] = { ...next, content: [...(next.content ?? []), ...list.content!] };
         } else {
           blocks.splice(index + 1, 0, list);
         }
       }
     }
-    content.push(...blocks);
+    for (const block of blocks) {
+      const group = block.type === 'heading' ? groupName(block) : '';
+      if (group === 'pages' || group === 'features') {
+        const label = group === 'pages' ? '1. Pages' : '2. Features';
+        content.push({ ...block, content: [{ type: 'text', text: label }] });
+      } else if (block.type === 'orderedList') {
+        content.push({ type: 'bulletList', content: block.content });
+      } else {
+        content.push(block);
+      }
+    }
   }
   return { ...document, content };
 }

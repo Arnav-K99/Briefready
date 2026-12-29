@@ -7,7 +7,7 @@ import type { Change, Evidence, Priority, Recommendation, Review, Specification,
 import { Button } from '../../components/Button';
 import { CopyButton } from '../../components/CopyButton';
 import type { Copy } from './copy';
-import { checklistFeatures, formatChecklist, formatRecommendation, formatRequirement, formatRequirements, formatSpecification } from './copy';
+import { checklistFeatures, checklistGroups, formatChecklist, formatRecommendation, formatRequirement, formatRequirements, formatSpecification } from './copy';
 import { RecommendationCard } from './RecommendationCard';
 
 const byStatus: Status[] = ['confirmed', 'unclear', 'missing'];
@@ -234,9 +234,12 @@ export function SpecificationPanel({ spec, project, busy, onEdit, onRerun, copy 
             </div>
             <div aria-live="polite">
               {features.length === 0 ? <p className="text-muted">No confirmed functional features yet.</p> :
-                <ul className="deliverable-group">
-                  {features.map((item) => <li className="deliverable-item" key={item.id}>{item.title}</li>)}
-                </ul>}
+                checklistGroups(features).map(({ label, items }) => <section key={label} className="mt-3">
+                  <h4 className="font-semibold">{label}</h4>
+                  <ul className="deliverable-group">
+                    {items.map(item => <li className="deliverable-item" key={item.id}>{item.title}</li>)}
+                  </ul>
+                </section>)}
             </div>
           </section>
           <section className="surface spec-panel" aria-labelledby="intelligence-title">

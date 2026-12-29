@@ -15,7 +15,10 @@ function BriefContent({ approved }: { approved: boolean }) {
     <h3>Project Overview</h3>
     <p>Help neighbours browse the market’s vendors and reach them directly, including from a phone.</p>
     <h3>Deliverables Checklist</h3>
-    <ul>{requirements.map(({ id, title, detail }) => <li key={id}><strong>{title}</strong> — {detail}</li>)}</ul>
+    <h4>1. Pages</h4>
+    <ul>{requirements.slice(0, 2).map(({ id, title, detail }) => <li key={id}><strong>{title}</strong> — {detail}</li>)}</ul>
+    <h4>2. Features</h4>
+    <ul>{requirements.slice(2).map(({ id, title, detail }) => <li key={id}><strong>{title}</strong> — {detail}</li>)}</ul>
     <h3>Contact policy</h3>
     <p>{approved ? questions[1].answer : 'Confirm which vendor contact information may be published.'}</p>
   </div>;
