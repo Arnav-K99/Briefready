@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.ai.models import Analysis, Kind
+from app.ai.models import Analysis, Kind, Requirement
 
 
 class Mark(BaseModel):
@@ -81,61 +81,105 @@ def paragraph(value: str) -> Node:
     return Node(type="paragraph", content=[text_node(value)])
 
 
+def heading(title: str, level: int = 2) -> Node:
+    return Node(type="heading", attrs={"level": level}, content=[text_node(title)])
+
+
+def bullet_list(values: list[str]) -> Node:
+    return Node(type="bulletList", content=[
+        Node(type="listItem", content=[paragraph(value)]) for value in values
+    ])
+
+
+def brief_sentence(text: str) -> str:
+    value = text.strip()
+    return value[:1].upper() + value[1:] + ("" if value.endswith((".", "!", "?")) else ".")
+
+
+def checklist_items(requirements: list[Requirement], shared_page_detail: str | None = None) -> dict[str, str]:
+    entries: dict[str, str] = {}
+    for item in requirements:
+        description = re.sub(r"^Core module:\s*", "", item.description, flags=re.IGNORECASE).strip()
+        list_text = re.sub(r"^[^:]+:\s*", "", description).removesuffix(".")
+        parts = re.split(r",\s*(?:and\s+)?", list_text)
+        is_list = (len(parts) >= 3 and not re.search(r"[.!?;:]", list_text)
+                   and all(0 < len(part.split()) <= 6 for part in parts))
+        names = [feature.title for feature in item.sub_features] or (parts if is_list else [item.title])
+        if names == [item.title] and "(optional)" not in item.title.casefold():
+            name = item.title
+            short = name
+            detail = re.sub(r"^an?\s+", "", description, flags=re.IGNORECASE).rstrip(".")
+            if shared_page_detail is None and detail.casefold() != name.casefold():
+                if detail.casefold().startswith(name.casefold() + " "):
+                    short = brief_sentence(detail)
+                else:
+                    short = f"{name} — {description}"
+            entries.setdefault(name.casefold(), short)
+        else:
+            for name in names:
+                if "(optional)" not in name.casefold():
+                    entries.setdefault(name.casefold(), name[:1].upper() + name[1:])
+    return entries
+
+
+def shared_page_requirements(pages: list[Requirement]) -> str | None:
+    if len(pages) < 2:
+        return None
+    details = []
+    for page in pages:
+        match = re.fullmatch(
+            rf"Baseline information architecture includes an? {re.escape(page.title)} with (.+)",
+            page.description, flags=re.IGNORECASE,
+        )
+        if not match:
+            return None
+        details.append(match[1].rstrip("."))
+    return details[0] if all(detail.casefold() == details[0].casefold() for detail in details) else None
+
+
 def generate_document(analysis: Analysis) -> Node:
     confirmed = [item for item in analysis.requirements if item.status == "confirmed"]
 
     def select(*kinds: Kind) -> list[str]:
-        return list(dict.fromkeys(item.description for item in confirmed if item.kind in kinds))
+        return list(dict.fromkeys(
+            brief_sentence(item.description) for item in confirmed
+            if item.kind in kinds and not item.description.casefold().startswith("assume ")
+        ))
 
-    pages = [
-        item.description + (
-            " " + " Included: " + ", ".join(feature.title for feature in item.sub_features) + "."
-            if item.sub_features else ""
-        )
-        for item in confirmed if item.kind in {"page", "functional"}
-    ]
-    unresolved = list(dict.fromkeys([
-        *(item.title for item in analysis.requirements if item.status == "unclear"),
-        *(item.decision for item in analysis.gaps),
-    ]))
-    checklist_title = "Deliverables Checklist"
-    features = {}
-    for item in confirmed:
-        if item.kind not in {"functional", "page"}:
-            continue
-        description = re.sub(r"^[^:]+:\s*", "", item.description.strip()).removesuffix(".")
-        parts = re.split(r",\s*(?:and\s+)?", description)
-        is_list = (len(parts) >= 3 and not re.search(r"[.!?;:]", description)
-                   and all(0 < len(part.split()) <= 6 for part in parts))
-        names = [feature.title for feature in item.sub_features] or (parts if is_list else [item.title])
-        for name in names:
-            if "(optional)" in name.casefold():
-                continue
-            features.setdefault(name.casefold(), name[:1].upper() + name[1:])
-    checklist = list(features.values())
+    pages = [item for item in confirmed if item.kind == "page"]
+    functions = [item for item in confirmed if item.kind == "functional"]
+    shared_page_detail = shared_page_requirements(pages)
+    shared = select("non_functional", "constraint")
+    if shared_page_detail:
+        shared.insert(0, f"All listed pages share these requirements: {shared_page_detail}.")
+    assumptions = list(dict.fromkeys(
+        brief_sentence(item.description[7:]) for item in confirmed
+        if item.kind in {"audience", "scope", "constraint", "non_functional"}
+        and item.description.casefold().startswith("assume ")
+    ))
+    overview = select("goal") or select("other") or ["The project objective is still to be confirmed."]
     sections = [
-        ("Project Overview", select("goal") or select("other")),
-        ("Project Objective", select("goal")),
+        ("Project Overview", overview),
         ("Target Audience", select("audience")),
-        ("Project Scope", select("scope", "constraint", "page")),
-        ("Required Pages and Features", pages),
-        ("Functional Expectations", select("functional")),
-        ("Non-functional Expectations", select("non_functional")),
-        ("Content Responsibilities", select("responsibility")),
-        ("Deliverables", [item.name for item in analysis.deliverables if item.status == "confirmed"]),
-        (checklist_title, checklist),
-        ("Deadline and Milestones", select("deadline")),
-        ("Definition of Done", select("acceptance")),
-        ("Unresolved Decisions", [f"{name} — To be confirmed" for name in unresolved]),
+        ("Project Scope", select("scope")),
+        ("Shared Requirements", shared),
+        ("Planning Assumptions", assumptions),
     ]
     content = []
     for title, values in sections:
-        content.append(Node(type="heading", attrs={"level": 2}, content=[text_node(title)]))
-        if values and (len(values) > 1 or title == checklist_title):
-            content.append(Node(type="bulletList", content=[
-                Node(type="listItem", content=[paragraph(value)]) for value in values
-            ]))
-        else:
-            empty = "No confirmed functional features yet." if title == checklist_title else "To be confirmed"
-            content.append(paragraph(values[0] if values else empty))
+        if values:
+            content.extend([heading(title), bullet_list(values) if len(values) > 1 else paragraph(values[0])])
+
+    content.append(heading("Deliverables Checklist"))
+    listed: set[str] = set()
+    for title, entries in (
+        ("Pages", checklist_items(pages, shared_page_detail)),
+        ("Features", checklist_items(functions)),
+    ):
+        unique = [entry for name, entry in entries.items() if name not in listed]
+        if unique:
+            content.extend([heading(title, 3), bullet_list(unique)])
+            listed.update(entries)
+    if not listed:
+        content.append(paragraph("No confirmed pages or features yet."))
     return validate_document(Node(type="doc", content=content))

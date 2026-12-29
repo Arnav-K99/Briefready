@@ -39,6 +39,7 @@ class SourceDocument(RequestModel):
 
 
 class ProjectCreate(RequestModel):
+    # Accept the previous client field without using it to grant access.
     shared: bool = False
     title: Annotated[str, Field(min_length=1, max_length=120)]
     request: Annotated[str, Field(min_length=1, max_length=20000)]

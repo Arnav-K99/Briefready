@@ -20,10 +20,6 @@ def repository(request: Request) -> Projects:
 Repository = Annotated[Projects, Depends(repository)]
 
 
-def collaboration_owner(request: Request, user: Identity, project_id: str) -> str:
-    return Projects(request.app.state.db).collaboration_owner(user.uid, project_id)
-
-
 def name_taken() -> HTTPException:
     return HTTPException(409, detail={
         "code": "project_name_taken", "message": "That project name is already taken. Try another name.",
@@ -58,14 +54,13 @@ def list_projects(
     projects: Repository,
     limit: Annotated[int, Query(ge=1, le=50)] = 25,
     after: Annotated[str | None, Query(pattern=IdPattern)] = None,
-    shared: bool = False,
 ) -> ProjectPage:
-    return projects.list(user.uid, limit, after, shared)
+    return projects.list(user.uid, limit, after)
 
 
 @router.get("/projects/{project_id}", tags=["projects"])
-def get_project(project_id: Annotated[str, Path(pattern=IdPattern)], user: User, projects: Repository, shared: bool = False) -> Project:
-    project = projects.get_visible(user.uid, project_id, shared)
+def get_project(project_id: Annotated[str, Path(pattern=IdPattern)], user: User, projects: Repository) -> Project:
+    project = projects.get(user.uid, project_id)
     if project is None:
         raise HTTPException(404, detail={"code": "project_not_found", "message": "This project could not be found."})
     return project
@@ -93,12 +88,3 @@ def delete_project(project_id: Annotated[str, Path(pattern=IdPattern)], user: Us
     if deleted is None:
         raise HTTPException(404, detail={"code": "project_not_found", "message": "This project could not be found."})
     return deleted
-
-
-@router.post("/projects/{project_id}/publish", tags=["projects"])
-def publish_project(project_id: Annotated[str, Path(pattern=IdPattern)], user: User,
-                    projects: Repository) -> ProjectSummary:
-    project = projects.publish(user.uid, project_id)
-    if project is None:
-        raise HTTPException(404, detail={"code": "project_not_found", "message": "This project could not be found."})
-    return project

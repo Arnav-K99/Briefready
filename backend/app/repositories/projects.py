@@ -3,7 +3,7 @@ from itertools import islice
 from uuid import uuid4
 
 from google.cloud import firestore
-from google.cloud.firestore_v1.base_query import FieldFilter, Or
+from google.cloud.firestore_v1.base_query import FieldFilter
 
 from app.schemas import Identity, Project, ProjectCreate, ProjectPage, ProjectSummary
 
@@ -24,7 +24,7 @@ class Projects:
     def create(self, user: Identity, payload: ProjectCreate, key: str | None) -> Project:
         project_id = sha256(f"{user.uid}:{key}".encode()).hexdigest()[:32] if key else uuid4().hex
         ref = self.collection.document(project_id)
-        data = payload.model_dump()
+        data = payload.model_dump(exclude={"shared"})
         # Persist actual UTF-8 size. Browsers may strip a BOM on import.
         for document in data["documents"]:
             document["size"] = len(document["text"].encode("utf-8"))
@@ -48,7 +48,6 @@ class Projects:
         if replay and saved_payload is not None:
             stored = ref.get(timeout=10).to_dict() or {}
             saved_payload["title"] = stored.get("original_title", saved_payload["title"])
-            saved_payload["shared"] = stored.get("original_shared", saved_payload["shared"])
         if saved_payload != data:
             raise SaveConflict
         return saved
@@ -68,38 +67,7 @@ class Projects:
         data = snapshot.to_dict()
         if data is None or data["owner_uid"] != uid or data.get("deleted_at"):
             return None
-        return Project(id=snapshot.id, **data)
-
-    def collaboration_owner(self, uid: str, project_id: str) -> str:
-        data = self.collection.document(project_id).get(timeout=10).to_dict()
-        if data and data.get("shared") and not data.get("deleted_at"):
-            return data["owner_uid"]
-        return uid
-
-    def get_visible(self, uid: str, project_id: str, shared: bool) -> Project | None:
-        if not shared:
-            return self.get(uid, project_id)
-        snapshot = self.collection.document(project_id).get(timeout=10)
-        data = snapshot.to_dict()
-        if not data or data.get("deleted_at"):
-            return None
-        owner = data["owner_uid"] == uid
-        if not owner and not data.get("shared"):
-            return None
-        return Project(id=snapshot.id, **data)
-
-    def publish(self, uid: str, project_id: str) -> ProjectSummary | None:
-        ref = self.collection.document(project_id)
-
-        @firestore.transactional
-        def apply(transaction):
-            data = ref.get(transaction=transaction).to_dict()
-            if not data or data["owner_uid"] != uid or data.get("deleted_at"):
-                return None
-            transaction.update(ref, {"shared": True, "original_shared": data.get("original_shared", data.get("shared", False))})
-            return ProjectSummary(id=ref.id, title=data["title"], created_at=data["created_at"], shared=True)
-
-        return apply(self.db.transaction())
+        return Project.model_validate({**data, "id": snapshot.id, "shared": False})
 
     def update(self, uid: str, project_id: str, *, title: str | None = None) -> ProjectSummary | None:
         ref = self.collection.document(project_id)
@@ -107,7 +75,7 @@ class Projects:
         @firestore.transactional
         def apply(transaction):
             data = ref.get(transaction=transaction).to_dict()
-            if not data or data.get("deleted_at") or (data["owner_uid"] != uid and not data.get("shared")):
+            if not data or data.get("deleted_at") or data["owner_uid"] != uid:
                 return None
             if title is None:
                 transaction.update(ref, {"deleted_at": firestore.SERVER_TIMESTAMP})
@@ -119,17 +87,16 @@ class Projects:
                     self._check_title(owner_uid, title, transaction, exclude_id=ref.id)
                 transaction.set(profile, {"project_names_updated_at": firestore.SERVER_TIMESTAMP}, merge=True)
                 transaction.update(ref, {"title": title, "original_title": data.get("original_title", data["title"])})
-            return ProjectSummary(id=ref.id, title=title or data["title"], created_at=data["created_at"], shared=data.get("shared", False))
+            return ProjectSummary(id=ref.id, title=title or data["title"], created_at=data["created_at"])
 
         return apply(self.db.transaction())
 
-    def list(self, uid: str, limit: int, after: str | None, shared: bool = False) -> ProjectPage:
+    def list(self, uid: str, limit: int, after: str | None) -> ProjectPage:
         owner = FieldFilter("owner_uid", "==", uid)
-        visibility = Or([owner, FieldFilter("shared", "==", True)]) if shared else owner
         query = (
-            self.collection.where(filter=visibility)
+            self.collection.where(filter=owner)
             .order_by("__name__")
-            .select(["title", "created_at", "deleted_at", "shared", "owner_uid"])
+            .select(["title", "created_at", "deleted_at"])
         )
         if after:
             query = query.start_after({"__name__": self.collection.document(after)})

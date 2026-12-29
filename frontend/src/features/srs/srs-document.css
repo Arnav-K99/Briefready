@@ -5,7 +5,7 @@
 .srs-front-matter { margin-block: 20px 26px; }
 .srs-toc { margin-top: 10px; }
 .srs-toc ol { margin: 4px 0 8px 1rem; }
-.srs-toc a { display: inline-block; padding-block: 3px; color: var(--action); }
+.srs-toc a { display: inline-block; padding-block: 3px; color: var(--action-ink); }
 .srs-toc a:hover { text-decoration: underline; }
 .srs-section-intro { margin-bottom: 14px; color: var(--text-secondary); }
 .srs-entry p + p { margin-top: 0.65em; }

@@ -13,7 +13,7 @@ import { ActionButton, Button } from '../../components/Button';
 import { CopyButton } from '../../components/CopyButton';
 import { showRound3Features } from '../../app/roundFeatures';
 import { isCurrentWorkspace } from '../auth/firebase';
-import { DocumentContent, documentText } from './BriefDocument';
+import { DocumentContent, documentText, projectBriefContent } from './BriefDocument';
 import { BriefHistory } from './BriefHistory';
 import { briefKey, useBrief } from './useBrief';
 
@@ -73,7 +73,7 @@ export default function BriefWorkspace({ project, user, run }: { project: Projec
     return <section className="surface spec-panel brief-screen-only">
       <h2>Project brief</h2>
       {ready ? <>
-        <p className="text-muted">Create a draft from the confirmed requirements and open decisions.</p>
+        <p className="text-muted">Create a draft from the confirmed requirements.</p>
         <ActionButton pending={busy} pendingLabel="Generating…" motion="generate" variant="primary" className="mt-3" disabled={busy} onClick={() => change.mutate({ kind: 'generate' })}>
           Generate project brief
         </ActionButton>
@@ -82,9 +82,11 @@ export default function BriefWorkspace({ project, user, run }: { project: Projec
     </section>;
   }
 
+  const visibleContent = projectBriefContent(current.content);
+
   async function copy() {
     try {
-      await navigator.clipboard.writeText(`${current!.title}\n\n${documentText(current!.content)}`);
+      await navigator.clipboard.writeText(`${current!.title}\n\n${documentText(visibleContent)}`);
       setCopyStatus('Project brief copied.');
       return true;
     } catch {
@@ -112,10 +114,10 @@ export default function BriefWorkspace({ project, user, run }: { project: Projec
           {change.isError && !historyOpen && <p className="field-error brief-screen-only" role="alert">{change.error.message}</p>}
         </div>
         {editing ? <Suspense fallback={<p role="status">Loading editor…</p>}>
-          <BriefEditor key={current.version} content={current.content} busy={change.isPending}
+          <BriefEditor key={current.version} content={visibleContent} busy={change.isPending}
             onCancel={() => { change.reset(); setEditing(false); }}
             onSave={(content) => change.mutate({ kind: 'edit', version: current.version, content })} />
-        </Suspense> : <div className="brief-content" data-project-reveal><DocumentContent node={current.content} /></div>}
+        </Suspense> : <div className="brief-content" data-project-reveal><DocumentContent node={visibleContent} /></div>}
       </article>
       <aside className="brief-aside brief-screen-only" data-project-reveal>
         {showRound3Features && <section className="surface spec-panel">

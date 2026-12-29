@@ -3,7 +3,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { ArrowDownUp, ArrowRight, CalendarDays, ChevronDown, FolderOpen, MoreHorizontal, Plus, Search, X } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { projectApi, publicProjects } from '../../api/projects';
+import { projectApi } from '../../api/projects';
 import { Button } from '../../components/Button';
 import { SourcePreview } from '../intake/SourcePreview';
 import { useAuth } from '../auth/AuthProvider';
@@ -20,7 +20,7 @@ export function Projects() {
   const view = params.get('view');
   const destination = view === 'dependencies' ? 'Dependency Graph' : view === 'srs' ? 'SRS' : null;
   const queryClient = useQueryClient();
-  const [action, setAction] = useState<{ id: string; kind: 'rename' | 'delete' | 'publish' } | null>(null);
+  const [action, setAction] = useState<{ id: string; kind: 'rename' | 'delete' } | null>(null);
   const [title, setTitle] = useState('');
   const [search, setSearch] = useState('');
   const [period, setPeriod] = useState('');
@@ -29,9 +29,9 @@ export function Projects() {
   const resultsRef = useRef<HTMLOListElement>(null);
   const actionForm = useRef<HTMLFormElement>(null);
   const mutation = useMutation({
-    mutationFn: (edit: { id: string; kind: 'rename' | 'delete' | 'publish' }) => edit.kind === 'rename'
+    mutationFn: (edit: { id: string; kind: 'rename' | 'delete' }) => edit.kind === 'rename'
       ? projectApi.rename(user!, edit.id, title.trim())
-      : edit.kind === 'publish' ? projectApi.publish(user!, edit.id) : projectApi.remove(user!, edit.id),
+      : projectApi.remove(user!, edit.id),
     onSuccess: async () => {
       setAction(null);
       await queryClient.invalidateQueries({ queryKey: ['projects', user?.uid] });
@@ -88,7 +88,7 @@ export function Projects() {
       <header className="page-intro saved-projects-heading">
         <div>
           <h1>Saved projects</h1>
-          <p>{destination ? `Choose a project to open its ${destination}.` : 'Find and manage projects in your workspace.'}</p>
+          <p>{destination ? `Choose a project to open its ${destination}.` : 'Find and manage projects saved in this browser.'}</p>
         </div>
         <Link className="button button--primary" to="/"><Plus size={17} aria-hidden="true" />New project</Link>
       </header>
@@ -166,14 +166,14 @@ export function Projects() {
                 }}>
                   <summary id={`project-actions-${project.id}`} className="button button--quiet" aria-label={`Actions for ${project.title}`}><MoreHorizontal size={20} aria-hidden="true" /></summary>
                   <div className="surface project-menu-actions">
-                    {(['rename', ...(project.can_delete !== false ? ['delete' as const] : []), ...(publicProjects && !project.shared ? ['publish' as const] : [])] as const).map((kind) => <Button key={kind} variant="quiet" disabled={mutation.isPending}
+                    {(['rename', ...(project.can_delete !== false ? ['delete' as const] : [])] as const).map((kind) => <Button key={kind} variant="quiet" disabled={mutation.isPending}
                       onClick={(event) => {
                         const menu = event.currentTarget.closest('details');
                         if (menu) menu.open = false;
                         mutation.reset();
                         setTitle(project.title);
                         setAction({ id: project.id, kind });
-                      }}>{kind === 'rename' ? 'Rename' : kind === 'publish' ? 'Share in workspace' : 'Delete'}</Button>)}
+                      }}>{kind === 'rename' ? 'Rename' : 'Delete'}</Button>)}
                   </div>
                 </details>}
               </div>
@@ -191,11 +191,9 @@ export function Projects() {
               }}>
                 {action.kind === 'rename' ? <label>Project name
                   <input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} required disabled={mutation.isPending} />
-                </label> : action.kind === 'publish'
-                  ? <p>Share the request and supporting documents for “{project.title}” with anyone who opens the shared workspace?</p>
-                  : <p>Delete “{project.title}” from saved projects?</p>}
+                </label> : <p>Delete “{project.title}” from saved projects?</p>}
                 <div className="spec-actions">
-                  <Button type="submit" variant="primary" disabled={mutation.isPending}>{action.kind === 'rename' ? 'Save name' : action.kind === 'publish' ? 'Share project' : 'Confirm delete'}</Button>
+                  <Button type="submit" variant="primary" disabled={mutation.isPending}>{action.kind === 'rename' ? 'Save name' : 'Confirm delete'}</Button>
                   <Button variant="quiet" autoFocus={action.kind === 'delete'} disabled={mutation.isPending} onClick={() => {
                     setAction(null);
                     document.getElementById(`project-actions-${project.id}`)?.focus();

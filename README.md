@@ -6,7 +6,7 @@ BriefReady helps freelancers and small teams turn a client message into requirem
 
 ## Try it for the first time
 
-The hosted workspace opens without a sign-up form. Start with the [read-only demo](https://briefready-workspace-five.vercel.app/demo/market) to see the workflow with sample data, or run through the steps below with your own **fictional** request. The live workspace is shared. Other visitors can see and edit saved shared projects, including the request and its supporting documents. Keep confidential client material out of the public workspace.
+The hosted workspace opens without a sign-up form. Start with the [read-only demo](https://briefready-workspace-five.vercel.app/demo/market) to see the workflow with sample data, or run through the steps below with your own **fictional** request. Projects are stored in Firestore under the anonymous session saved in your browser. You can reopen them from the same browser profile. A different profile or an incognito window starts its own workspace. An expiring client link gives access to the questions for that project.
 
 1. Open **New project**. Paste a client request or choose **Neighbourhood Market** under **Try a sample request**. You can attach up to three `.txt` files of up to 64 KiB each. Click **Review request**. If you loaded a sample, click **Use as my request** to save it as a project. Give the project a unique name and click **Save project**.
 2. Review the processing checkbox, check it, and select **Start analysis**. If BriefReady finds conflicting instructions, read the two quoted statements, enter the client's decision, and select **Recheck saved clarifications**.

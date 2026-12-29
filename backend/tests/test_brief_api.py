@@ -39,7 +39,8 @@ def test_version_history_approval_and_client_update(monkeypatch):
         assert original["version"] == 1
         headings = [node["content"][0]["text"] for node in original["content"]["content"] if node["type"] == "heading"]
         assert "Deliverables Checklist" in headings
-        assert "To be confirmed" in response.text
+        assert "Required Pages and Features" not in headings
+        assert "Functional Expectations" not in headings
         assert "Review the listing using only the keyboard" not in response.text
         assert generate().json() == original
         assert client.get(path + "/versions", headers=other).status_code == 404
@@ -80,7 +81,8 @@ def test_version_history_approval_and_client_update(monkeypatch):
         latest = client.get(path, headers=owner)
         assert latest.json()["version"] == 4 and latest.json()["status"] == "draft"
         assert latest.json()["run_id"] == finished["id"]
-        assert UPDATE in latest.text
+        assert UPDATE not in latest.text
+        assert any(item["description"] == UPDATE for item in finished["result"]["requirements"])
         assert UPDATE not in client.get(path + "/versions/3", headers=owner).text
         assert action("/approve", 4).json()["status"] == "approved"
 

@@ -28,6 +28,9 @@
   --action: var(--forest);
   --action-hover: var(--forest-deep);
   --action-text: var(--porcelain);
+  --action-ink: var(--action);
+  --action-fill: var(--action);
+  --action-fill-hover: var(--action-hover);
   --action-soft: var(--sage);
   --sidebar-text: var(--pale-sage);
   --sidebar-bg: var(--forest);
@@ -60,7 +63,10 @@
   --field-border: #899b79;
   --action: #a3b995;
   --action-hover: #899b79;
-  --action-text: #202720;
+  --action-text: var(--text-main);
+  --action-ink: var(--text-main);
+  --action-fill: #405747;
+  --action-fill-hover: #496351;
   --action-soft: #354238;
   --accent: #cf8276;
   --accent-soft: #432e2c;

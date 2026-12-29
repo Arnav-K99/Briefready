@@ -14,6 +14,10 @@ const projectStages = [
   { title: 'Client questions', view: 'questions', Icon: MessagesSquare },
   { title: 'Client responses', view: 'responses', Icon: Reply },
   { title: 'Project brief', view: 'brief', Icon: FileText },
+  ...(showRound3Features ? [
+    { title: 'SRS', view: 'srs', Icon: ClipboardList },
+    { title: 'Dependency Graph', view: 'dependencies', Icon: GitFork },
+  ] : []),
 ];
 
 export function WorkspaceLayout() {
@@ -100,16 +104,6 @@ export function WorkspaceLayout() {
               </Link>
             ))}
           </div>}
-          {showRound3Features && !inDemo && <>
-            <Link to={`${savedProjectId ? pathname : '/projects'}?view=srs`}
-              aria-current={stage === 'srs' ? 'page' : undefined} className="nav-item">
-              <ClipboardList aria-hidden="true" />SRS
-            </Link>
-            <Link to={`${savedProjectId ? pathname : '/projects'}?view=dependencies`}
-              aria-current={stage === 'dependencies' ? 'page' : undefined} className="nav-item">
-              <GitFork aria-hidden="true" />Dependency Graph
-            </Link>
-          </>}
         </nav>
         <div className="sidebar-footer">
           <HowItWorks />

@@ -196,24 +196,36 @@ def test_saved_project_rename_and_delete(api):
     assert api.get("/api/v1/projects", headers=owner_headers).json()["items"] == []
 
 
-def test_shared_project_can_be_opened_renamed_and_deleted_by_another_workspace_user(api):
+def test_legacy_shared_project_is_private_to_its_owner(api):
     owner = authorization(register())
-    collaborator = authorization(register())
+    outsider = authorization(register())
     saved = api.post("/api/v1/projects", headers=owner, json={
-        "title": "Shared project", "request": "Build a vendor directory.", "shared": True,
+        "title": "Legacy shared project", "request": "Build a vendor directory.", "shared": True,
     })
     assert saved.status_code == 201
+    assert saved.json()["shared"] is False
     project_id = saved.json()["id"]
     path = f"/api/v1/projects/{project_id}"
 
-    listed = api.get("/api/v1/projects", headers=collaborator, params={"shared": True}).json()["items"]
-    item = next(item for item in listed if item["id"] == project_id)
-    assert item["editable"] and item["can_delete"]
-    opened = api.get(path, headers=collaborator, params={"shared": True})
-    assert opened.status_code == 200
-    assert opened.json()["can_delete"]
-    assert api.patch(path, headers=collaborator, json={"title": "Renamed by collaborator"}).status_code == 200
-    assert api.get(path, headers=owner).json()["title"] == "Renamed by collaborator"
-    assert api.delete(path, headers=collaborator).status_code == 200
-    assert api.get(path, headers=owner).status_code == 404
-    assert api.get(path, headers=collaborator, params={"shared": True}).status_code == 404
+    # Existing production documents can still carry the old flag.
+    record = api.app.state.db.collection("projects").document(project_id)
+    record.update({"shared": True})
+
+    params = {"shared": True}
+    assert api.get("/api/v1/projects", headers=outsider, params=params).json()["items"] == []
+    assert api.get(path, headers=outsider, params=params).status_code == 404
+    assert api.patch(path, headers=outsider, json={"title": "Renamed by outsider"}).status_code == 404
+    assert api.delete(path, headers=outsider).status_code == 404
+    for section in ("analysis-runs/latest", "specification", "brief", "srs", "dependency-graph"):
+        assert api.get(f"/api/v1/{section}/{project_id}", headers=outsider).status_code == 404
+    assert api.post(f"/api/v1/client-links/project/{project_id}", headers=outsider, json={"days": 3}).status_code == 404
+
+    own = api.get("/api/v1/projects", headers=owner).json()["items"]
+    assert [project["id"] for project in own] == [project_id]
+    assert api.get(path, headers=owner).json()["title"] == "Legacy shared project"
+    assert record.get().get("shared") is True
+    link = api.post(f"/api/v1/client-links/project/{project_id}", headers=owner, json={"days": 3})
+    assert link.status_code == 201
+    client_visit = api.get("/api/v1/client-links/answers", headers={"Authorization": f"Bearer {link.json()['token']}"})
+    assert client_visit.status_code == 409
+    assert client_visit.json()["detail"]["message"] == "The project has no analysis yet."

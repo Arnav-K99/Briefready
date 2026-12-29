@@ -20,7 +20,7 @@
   padding: 4px 10px;
   border-radius: var(--control-radius);
   background: var(--action-soft);
-  color: var(--action);
+  color: var(--action-ink);
   font-weight: 700;
 }
 
@@ -42,7 +42,7 @@
   justify-content: space-between;
   text-align: start;
   padding-inline: 6px;
-  color: var(--action);
+  color: var(--action-ink);
 }
 .intake-samples .button svg { flex: none; }
 

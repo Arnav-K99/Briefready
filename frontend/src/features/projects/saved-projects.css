@@ -84,7 +84,7 @@
   height: 34px;
   border-radius: var(--control-radius);
   background: var(--action-soft);
-  color: var(--action);
+  color: var(--action-ink);
 }
 .saved-projects .saved-projects-date-mobile { display: none; }
 

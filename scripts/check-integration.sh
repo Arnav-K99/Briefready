@@ -39,4 +39,5 @@ unset VITE_ROUND_3_FEATURES
 export VITE_API_URL=http://127.0.0.1:8012
 export BRIEFREADY_PHASE4_BROWSER=1 BRIEFREADY_PHASE5_BROWSER=1 BRIEFREADY_PHASE6_BROWSER=1
 export BRIEFREADY_PHASE7_BROWSER=1 BRIEFREADY_PHASE8_BROWSER=1 BRIEFREADY_PHASE9_BROWSER=1
-npm test
+# Browser suites share one Firestore emulator and run transactional workflows.
+npm test -- --workers=1

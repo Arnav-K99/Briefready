@@ -1,6 +1,6 @@
 import { localWorkspaceUser, sharedWorkspace } from '../../api/workspace';
 import { initializeApp } from 'firebase/app';
-import { connectAuthEmulator, getAuth } from 'firebase/auth';
+import { browserLocalPersistence, connectAuthEmulator, indexedDBLocalPersistence, initializeAuth as createAuth } from 'firebase/auth';
 
 const env = import.meta.env;
 const emulatorUrl = env.VITE_FIREBASE_AUTH_EMULATOR_URL;
@@ -18,7 +18,9 @@ function initializeAuth() {
   if (projectId.startsWith('demo-') && !emulatorUrl) {
     throw new Error('Set the Auth Emulator URL for the demo Firebase project.');
   }
-  const auth = getAuth(initializeApp({ projectId, apiKey, authDomain }));
+  const auth = createAuth(initializeApp({ projectId, apiKey, authDomain }), {
+    persistence: [indexedDBLocalPersistence, browserLocalPersistence],
+  });
   if (emulatorUrl) connectAuthEmulator(auth, emulatorUrl, { disableWarnings: true });
   return auth;
 }

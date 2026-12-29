@@ -12,14 +12,12 @@ const Graph = lazy(() => import('../dependencies/GraphView').then(({ GraphView }
 
 function BriefContent({ approved }: { approved: boolean }) {
   return <div className="brief-content">
-    <h3>Project objective</h3>
+    <h3>Project Overview</h3>
     <p>Help neighbours browse the market’s vendors and reach them directly, including from a phone.</p>
-    <h3>Deliverables</h3>
+    <h3>Deliverables Checklist</h3>
     <ul>{requirements.map(({ id, title, detail }) => <li key={id}><strong>{title}</strong> — {detail}</li>)}</ul>
     <h3>Contact policy</h3>
     <p>{approved ? questions[1].answer : 'Confirm which vendor contact information may be published.'}</p>
-    <h3>Open decisions</h3>
-    <p>{questions[2].answer}</p>
   </div>;
 }
 

@@ -16,7 +16,7 @@
   width: 36px;
   height: 36px;
   background: var(--action-soft);
-  color: var(--action);
+  color: var(--action-ink);
   border-radius: var(--control-radius);
 }
 

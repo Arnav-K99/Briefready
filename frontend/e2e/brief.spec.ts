@@ -28,7 +28,8 @@ for (const width of [390, 1440]) {
     const doc = page.locator('.brief-document');
     await expect(doc.getByText('Project Brief · Version 1 · Draft')).toBeVisible();
     await expect(doc.getByRole('heading', { name: 'Project Overview' })).toBeVisible();
-    await expect(doc.getByRole('heading', { name: 'Unresolved Decisions' })).toBeVisible();
+    await expect(doc.getByRole('heading', { name: 'Deliverables Checklist' })).toBeVisible();
+    await expect(doc.getByRole('heading', { name: 'Unresolved Decisions' })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     const editor = page.getByRole('textbox', { name: 'Project brief text' });
     await page.getByRole('button', { name: 'Edit project brief' }).click();
@@ -89,7 +90,7 @@ for (const width of [390, 1440]) {
     await expect(page.getByRole('heading', { name: 'Specification', exact: true })).toBeVisible();
     await briefLink.click();
     await expect(doc.getByText('Project Brief · Version 4 · Draft')).toBeVisible();
-    await expect(doc.getByText('The launch deadline is 2027-05-01.', { exact: true })).toBeVisible();
+    await expect(doc.getByText('The launch deadline is 2027-05-01.', { exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: 'Approve project brief' }).click();
     await expect(doc.getByText('Project Brief · Version 4 · Approved')).toBeVisible();
   });

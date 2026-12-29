@@ -32,3 +32,36 @@ export function documentText(node: JSONContent): string {
   }
   return parts.join(node.type === 'doc' ? '\n\n' : node.type === 'listItem' ? '\n' : '');
 }
+
+const omittedSections = new Set([
+  'content responsibilities',
+  'deliverables',
+  'deadline and milestones',
+  'definition of done',
+  'unresolved decisions',
+]);
+
+function normalizedText(node: JSONContent) {
+  return documentText(node).trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+export function projectBriefContent(document: JSONContent): JSONContent {
+  const blocks = document.content ?? [];
+  const sectionStarts = blocks.flatMap((block, index) =>
+    block.type === 'heading' && block.attrs?.level === 2 ? [index] : [],
+  );
+  const sections = sectionStarts.map((start, index) => ({
+    title: normalizedText(blocks[start]),
+    blocks: blocks.slice(start, sectionStarts[index + 1]),
+  }));
+  const overview = sections.find(({ title }) => title === 'project overview');
+  const overviewText = overview?.blocks.slice(1).map(normalizedText).join(' ');
+  const content = blocks.slice(0, sectionStarts[0]);
+  for (const section of sections) {
+    if (omittedSections.has(section.title)) continue;
+    if (section.title === 'project objective' && overview &&
+        section.blocks.slice(1).map(normalizedText).join(' ') === overviewText) continue;
+    content.push(...section.blocks);
+  }
+  return { ...document, content };
+}

@@ -5,18 +5,18 @@
 .analysis-handoffs-grid, .analysis-handoffs-inputs { display: grid; align-items: start; gap: 12px; }
 .analysis-handoffs-panel { min-width: 0; padding: 14px; overflow-wrap: anywhere; }
 .analysis-handoffs-panel h3 { display: flex; align-items: center; gap: 7px; font-weight: 700; margin-block-end: 8px; }
-.analysis-handoffs-panel h3 svg { color: var(--action); flex: none; }
+.analysis-handoffs-panel h3 svg { color: var(--action-ink); flex: none; }
 .analysis-handoff-agent {
   border: 1px solid var(--divider); border-radius: var(--control-radius);
   display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; padding: 8px;
 }
 .analysis-handoff-agent p { font-size: .8rem; }
 .analysis-handoffs-agents [data-highlighted='true'] .analysis-handoff-agent {
-  color: var(--action); background: var(--action-soft); border-color: var(--action);
+  color: var(--action-ink); background: var(--action-soft); border-color: var(--action);
 }
-.analysis-handoffs-agents [data-state='done'] .analysis-handoff-agent > svg:last-child { color: var(--action); }
+.analysis-handoffs-agents [data-state='done'] .analysis-handoff-agent > svg:last-child { color: var(--action-ink); }
 .analysis-handoff-label { display: flex; align-items: center; gap: 5px; padding: 4px 8px; color: var(--text-secondary); font-size: .75rem; }
-.analysis-handoffs-agents [data-highlighted='true'] .analysis-handoff-label { color: var(--action); font-weight: 700; }
+.analysis-handoffs-agents [data-highlighted='true'] .analysis-handoff-label { color: var(--action-ink); font-weight: 700; }
 .analysis-handoffs-changes { padding-inline-start: 18px; list-style: disc; }
 .analysis-handoffs-inputs .analysis-handoffs-changes li {
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
