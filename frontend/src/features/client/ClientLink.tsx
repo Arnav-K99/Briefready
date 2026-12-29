@@ -147,7 +147,6 @@ export function ClientLink() {
   const token = hash.slice(1);
   const headers = { Authorization: `Bearer ${token}` };
   const [edits, setEdits] = useState<Record<string, string>>({});
-  const [rejected, setRejected] = useState<Record<string, boolean>>({});
   const [selectedId, setSelectedId] = useState('');
   const [copiedSuggestion, setCopiedSuggestion] = useState('');
 
@@ -274,10 +273,7 @@ export function ClientLink() {
             </section>
             <aside className="client-review-suggestion" aria-label="Suggestion for this question">
               {!item.suggestion ? <div className="surface spec-panel"><p>No suggestion for this question.</p></div>
-                : rejected[item.id] ? <div className="surface spec-panel">
-                  <p>Suggestion rejected.</p>
-                  <Button variant="quiet" onClick={() => setRejected((old) => ({ ...old, [item.id]: false }))}>Undo reject</Button>
-                </div> :
+                :
                 <details className="client-suggestion-enter" key={item.id} open>
                   <summary className="button button--quiet client-suggestion-trigger">
                     <Lightbulb size={16} aria-hidden="true" /> Suggestion <ChevronDown size={16} aria-hidden="true" />
@@ -287,7 +283,6 @@ export function ClientLink() {
                     <div className="spec-actions">
                       <AcceptButton disabled={submitting} onAccept={() => applySuggestion(false)} />
                       <Button variant="quiet" disabled={save.isPending} onClick={() => applySuggestion(true)}>Modify</Button>
-                      <Button variant="quiet" onClick={() => setRejected((old) => ({ ...old, [item.id]: true }))}>Reject</Button>
                       <Button variant="quiet" onClick={() => {
                         const suggestion = item.suggestion;
                         if (suggestion) void navigator.clipboard.writeText(`${suggestion.title}\n${suggestion.explanation}`)

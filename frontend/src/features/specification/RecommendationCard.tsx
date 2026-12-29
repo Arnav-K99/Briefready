@@ -51,7 +51,6 @@ export function RecommendationCard({ item, review, busy, onReview, onUseAsRespon
           <AcceptButton disabled={busy} accepted={review?.state === 'considered'}
             onAccept={() => onReview({ state: 'considered', modification: null })} />
           <Button variant="quiet" disabled={busy} onClick={() => setEditing(true)}>Modify</Button>
-          <Button variant="quiet" disabled={busy} onClick={() => onReview({ state: 'rejected', modification: null })}>Reject</Button>
           <Button variant="quiet" onClick={onCopy} aria-label="Copy recommendation">Copy</Button>
           {onUseAsResponse && review?.state === 'modified' && (
             <Button variant="secondary" disabled={busy}

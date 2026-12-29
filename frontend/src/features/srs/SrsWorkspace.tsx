@@ -27,6 +27,40 @@ function paragraphs(text: string) {
 const sectionTitle = (title: string, index: number) => `${index + 1}. ${title}`;
 const entryTitle = (title: string, sectionIndex: number, index: number) => `${sectionIndex + 1}.${index + 1} ${title}`;
 
+// Keep stored IDs intact while using the same short references in the viewer and exports.
+function readableReferences(document: SrsDocument): SrsDocument {
+  const entries = document.sections.flatMap(section => section.entries);
+  const index = entries.find(entry => entry.id === 'trace-index');
+  const labels = new Map<string, string>();
+  for (const item of index?.blocks?.flatMap(block => block.items) ?? []) {
+    const id = item.split(' · ', 1)[0];
+    if (id !== item && !labels.has(id)) labels.set(id, String(labels.size + 1));
+  }
+  for (const entry of entries) {
+    for (const id of entry.reference_ids) {
+      if (!labels.has(id) && /^RQ-[a-f0-9]{16}$/i.test(id)) {
+        labels.set(id, String(labels.size + 1));
+      }
+    }
+  }
+  const label = (id: string) => labels.get(id) ?? id;
+  return {
+    ...document,
+    sections: document.sections.map(section => ({
+      ...section,
+      entries: section.entries.map(entry => ({
+        ...entry,
+        reference_ids: entry.reference_ids.map(label),
+        blocks: entry.blocks?.map(block => entry.id === 'trace-index' ? {
+          ...block,
+          label: 'Requirement and reference',
+          items: block.items.map(item => item.replace(/^([^·]+) · /, (_, id) => `${label(id)}. `)),
+        } : block),
+      })),
+    })),
+  };
+}
+
 function plainText(document: SrsDocument) {
   return [
     'Software Requirements Specification',
@@ -100,10 +134,11 @@ export default function SrsWorkspace({ project, user, brief, refresh }: {
     onUpgrade={() => generate.mutate()} upgrading={generate.isPending} upgradeError={generate.error?.message} />;
 }
 
-export function SrsViewer({ current, showDependencies = false, onUpgrade, upgrading = false, upgradeError }: {
+export function SrsViewer({ current: source, showDependencies = false, onUpgrade, upgrading = false, upgradeError }: {
   current: SrsDocument; showDependencies?: boolean; onUpgrade?: () => void; upgrading?: boolean; upgradeError?: string;
 }) {
   const { copy, message } = useCopy();
+  const current = readableReferences(source);
   const format = current.format_version ?? 2;
   const expanded = format >= 3;
   return <section className="brief-layout srs-layout">
