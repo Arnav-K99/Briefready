@@ -1,6 +1,8 @@
 import { WorkspaceLoading } from '../../components/WorkspaceLoading';
+import { specificationApi } from '../../api/specification';
+import { checklistFeatures } from '../specification/copy';
 import { analysisProviderName } from '../../api/analysis';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { WorkspaceUser as User } from '../../api/workspace';
 import { PencilLine, Printer } from 'lucide-react';
 import { lazy, Suspense, useRef, useState } from 'react';
@@ -25,6 +27,11 @@ export default function BriefWorkspace({ project, user, run }: { project: Projec
   const [, setSearch] = useSearchParams();
   const key = briefKey(user.uid, project.id);
   const brief = useBrief(user, project.id);
+  const specification = useQuery({
+    queryKey: ['projects', user.uid, project.id, 'specification', run?.id],
+    queryFn: ({ signal }) => specificationApi.get(user, project.id, signal),
+    enabled: run?.status === 'analysis_completed' && brief.data?.run_id === run.id,
+  });
   const [editing, setEditing] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [refining, setRefining] = useState(false);
@@ -82,7 +89,8 @@ export default function BriefWorkspace({ project, user, run }: { project: Projec
     </section>;
   }
 
-  const visibleContent = projectBriefContent(current.content);
+  const features = specification.data?.run_id === current.run_id ? checklistFeatures(specification.data) : [];
+  const visibleContent = projectBriefContent(current.content, features);
 
   async function copy() {
     try {

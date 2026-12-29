@@ -100,7 +100,7 @@ def checklist_items(requirements: list[Requirement], shared_page_detail: str | N
     entries: dict[str, str] = {}
     for item in requirements:
         description = re.sub(r"^Core module:\s*", "", item.description, flags=re.IGNORECASE).strip()
-        list_text = re.sub(r"^[^:]+:\s*", "", description).removesuffix(".")
+        list_text = re.sub(r"^[^:]+:\s*", "", item.description.strip()).removesuffix(".")
         parts = re.split(r",\s*(?:and\s+)?", list_text)
         is_list = (len(parts) >= 3 and not re.search(r"[.!?;:]", list_text)
                    and all(0 < len(part.split()) <= 6 for part in parts))

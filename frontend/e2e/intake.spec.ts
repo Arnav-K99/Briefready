@@ -61,12 +61,12 @@ test('labels samples and protects a draft from replacement or clearing', async (
   await expect(page.getByText('Demo Data', { exact: true })).toBeVisible();
 
   page.once('dialog', (dialog) => dialog.dismiss());
-  await page.getByRole('button', { name: 'Vendor directory', exact: true }).click();
+  await page.getByRole('button', { name: 'Cedar & Clay', exact: true }).click();
   await expect(request).toHaveValue(/welcoming website/);
 
   page.once('dialog', (dialog) => dialog.accept());
-  await page.getByRole('button', { name: 'Vendor directory', exact: true }).click();
-  await expect(request).toHaveValue(/must never appear/);
+  await page.getByRole('button', { name: 'Cedar & Clay', exact: true }).click();
+  await expect(request).toHaveValue(/Stripe Checkout/);
 
   page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Clear draft' }).click();

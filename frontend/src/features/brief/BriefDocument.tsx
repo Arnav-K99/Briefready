@@ -45,7 +45,7 @@ function normalizedText(node: JSONContent) {
   return documentText(node).trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
-export function projectBriefContent(document: JSONContent): JSONContent {
+export function projectBriefContent(document: JSONContent, features: { title: string; kind?: string }[] = []): JSONContent {
   const blocks = document.content ?? [];
   const sectionStarts = blocks.flatMap((block, index) =>
     block.type === 'heading' && block.attrs?.level === 2 ? [index] : [],
@@ -54,6 +54,12 @@ export function projectBriefContent(document: JSONContent): JSONContent {
     title: normalizedText(blocks[start]),
     blocks: blocks.slice(start, sectionStarts[index + 1]),
   }));
+  if (features.length && !sections.some(section => section.title === 'deliverables checklist')) {
+    sections.push({
+      title: 'deliverables checklist',
+      blocks: [{ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Deliverables Checklist' }] }],
+    });
+  }
   const overview = sections.find(({ title }) => title === 'project overview');
   const overviewText = overview?.blocks.slice(1).map(normalizedText).join(' ');
   const content = blocks.slice(0, sectionStarts[0]);
@@ -61,7 +67,41 @@ export function projectBriefContent(document: JSONContent): JSONContent {
     if (omittedSections.has(section.title)) continue;
     if (section.title === 'project objective' && overview &&
         section.blocks.slice(1).map(normalizedText).join(' ') === overviewText) continue;
-    content.push(...section.blocks);
+    if (section.title !== 'deliverables checklist' || !features.length) {
+      content.push(...section.blocks);
+      continue;
+    }
+    const existing = section.blocks.flatMap(block => block.type === 'bulletList' ? block.content ?? [] : [])
+      .map(normalizedText);
+    const missing = features.filter(({ title }) => !existing.some(entry => entry === title.toLowerCase() || entry.startsWith(title.toLowerCase() + " ")));
+    const blocks = section.blocks.filter(block => normalizedText(block) !== 'no confirmed pages or features yet.');
+    if (!missing.length) {
+      content.push(...section.blocks);
+      continue;
+    }
+    for (const [kind, label] of [['page', 'Pages'], ['functional', 'Features']]) {
+      const items = missing.filter(item => item.kind === kind);
+      if (!items.length) continue;
+      const list: JSONContent = {
+        type: 'bulletList',
+        content: items.map(({ title }) => ({
+          type: 'listItem',
+          content: [{ type: 'paragraph', content: [{ type: 'text', text: title }] }],
+        })),
+      };
+      const index = blocks.findIndex(block => block.type === 'heading' && normalizedText(block) === label.toLowerCase());
+      if (index < 0) {
+        blocks.push({ type: 'heading', attrs: { level: 3 }, content: [{ type: 'text', text: label }] }, list);
+      } else {
+        const next = blocks[index + 1];
+        if (next?.type === 'bulletList') {
+          blocks[index + 1] = { ...next, content: [...(next.content ?? []), ...list.content!] };
+        } else {
+          blocks.splice(index + 1, 0, list);
+        }
+      }
+    }
+    content.push(...blocks);
   }
   return { ...document, content };
 }
