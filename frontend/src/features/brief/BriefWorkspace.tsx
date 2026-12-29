@@ -1,5 +1,5 @@
 import { WorkspaceLoading } from '../../components/WorkspaceLoading';
-import { analysisProviderName, groqZdr, zdrNotice } from '../../api/analysis';
+import { analysisProviderName } from '../../api/analysis';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { WorkspaceUser as User } from '../../api/workspace';
 import { PencilLine, Printer } from 'lucide-react';
@@ -154,7 +154,6 @@ export default function BriefWorkspace({ project, user, run }: { project: Projec
                 value={update} onChange={(event) => setUpdate(event.target.value)} disabled={busy} />
               <label className="analysis-consent"><input type="checkbox" name="allowExternalProcessing" required />
                 <span>Send the request and client update to {analysisProviderName} for re-analysis.</span></label>
-                {groqZdr && <p className="text-muted">{zdrNotice}</p>}
               {refine.isError && <p className="field-error" role="alert">{refine.error.message}</p>}
               <div className="spec-actions"><ActionButton pending={busy} pendingLabel="Submitting…" motion="send" type="submit" variant="primary" disabled={busy}>Submit client update</ActionButton>
                 <Button disabled={busy} onClick={() => { refine.reset(); setRefining(false); setUpdate(''); }}>Cancel update</Button></div>

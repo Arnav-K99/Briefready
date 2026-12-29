@@ -1,7 +1,7 @@
 import { WorkspaceLoading } from '../../components/WorkspaceLoading';
 import { ShareClientLink } from '../client/ClientLink';
 import { clientLinksEnabled, sharedWorkspace } from '../../api/workspace';
-import { analysisProviderName, scriptedPreview } from '../../api/analysis';
+import { analysisProviderName, groqZdr, scriptedPreview, zdrNotice } from '../../api/analysis';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { WorkspaceUser as User } from '../../api/workspace';
 import { CircleAlert } from 'lucide-react';
@@ -172,9 +172,11 @@ export function ProjectAnalysis({ project, user }: { project: Project; user: Use
         {scriptedPreview && <p>Scripted analysis preview. For a full test, use “Build a vendor directory. Deliver an accessible vendor listing. Include a contact page.”</p>}
         {run?.parent_run_id && <p>Retrying uses the same saved client responses and updates.</p>}
         <label className="analysis-consent">
-          <input type="checkbox" name="allowExternalProcessing" required />
+          <input type="checkbox" name="allowExternalProcessing" required
+            aria-describedby={!run && groqZdr ? 'analysis-zdr-notice' : undefined} />
           <span>Send the client’s request, supporting documents and any saved clarifications to {analysisProviderName} for analysis.</span>
         </label>
+        {!run && groqZdr && <p className="text-sm text-muted" id="analysis-zdr-notice">{zdrNotice}</p>}
         {submit.isError && (
           <>
             <p className="field-error" role="alert">{submit.error.message}</p>
