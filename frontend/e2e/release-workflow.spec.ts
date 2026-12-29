@@ -9,9 +9,8 @@ test('carries a new project through clarification, approval, export and version 
   const nav = page.getByRole('navigation', { name: 'Project workflow' });
   const graph = nav.getByRole('link', { name: 'Dependency Graph', exact: true });
   const srs = nav.getByRole('link', { name: 'SRS', exact: true });
-  await expect(graph).toHaveAttribute('href', '/projects?view=dependencies');
-  await expect(srs).toHaveAttribute('href', '/projects?view=srs');
-  await expect(nav.getByRole('link', { name: /^(SRS|Dependency Graph)$/ })).toHaveText(['SRS', 'Dependency Graph']);
+  await expect(graph).toHaveCount(0);
+  await expect(srs).toHaveCount(0);
   await page.getByRole('textbox', { name: 'Client’s project request' }).fill(request);
   await page.getByRole('button', { name: 'Review request' }).click();
   await expect(page.getByText(request, { exact: true })).toBeVisible();
@@ -23,6 +22,9 @@ test('carries a new project through clarification, approval, export and version 
   await expect(page.getByRole('heading', { name: 'Clarification required' })).toBeVisible();
   await expect(graph).toBeVisible();
   await expect(srs).toBeVisible();
+  await expect(graph).toHaveAttribute('href', /^\/projects\/[a-f0-9]{32}\?view=dependencies$/);
+  await expect(srs).toHaveAttribute('href', /^\/projects\/[a-f0-9]{32}\?view=srs$/);
+  await expect(nav.getByRole('link', { name: /^(SRS|Dependency Graph)$/ })).toHaveText(['SRS', 'Dependency Graph']);
 
   const clarification = page.getByRole('textbox', { name: 'Client’s clarification' });
   await clarification.fill('We’re not sure yet.');
